@@ -1,0 +1,24 @@
+.group-card:hover,
+.performer-card:hover,
+.scene-card:hover,
+.scene-marker-card:hover,
+.gallery-card:hover,
+.studio-card:hover,
+.tag-card:hover,
+.image-card:hover {
+  background: var(--media-card-hover) !important;
+}
+
+
+.group-card:hover .thumbnail-section::after, 
+.group-card:hover .group-card-image,
+.performer-card:hover .thumbnail-section::before,
+.performer-card:hover .thumbnail-section::after,
+.performer-card:hover .thumbnail-section,
+.scene-card:hover .scene-card-preview,
+.scene-marker-card:hover .scene-card-preview,
+.gallery-card:hover .thumbnail-section,
+.image-card:hover .thumbnail-section {
+  border-bottom-left-radius: 0px !important;
+  border-bottom-right-radius: 0px !important;
+}

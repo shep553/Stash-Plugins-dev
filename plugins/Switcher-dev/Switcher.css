@@ -1,0 +1,865 @@
+/* ============================================================================
+   THEME SWITCHER - REFACTORED WITH BEM METHODOLOGY
+   ============================================================================ */
+
+
+/* ============================================================================
+   ROOT VARIABLES
+   ============================================================================ */
+
+:root {
+  --ts-bg-panel: var(--c-surface-2, #394b59);
+  --ts-bg-button: var(--c-surface-1);
+  --ts-bg-button-hover: var(--c-surface-3);
+  --ts-border-color: rgba(0, 0, 0, 0.2);
+  --ts-text-primary: #fff;
+  --ts-text-accent: var(--c-primary);
+  --ts-text-error: var(--c-danger-light);
+  --ts-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  --ts-transition-speed: .5s;
+	--ts-transition-speed-medium: 1s;
+  --ts-transition-speed-fast: .25s;
+  --ts-border-radius: 6px;
+  --ts-spacing-unit: 8px;
+}
+
+
+/* ============================================================================
+   PANEL - Main dropdown container
+   ============================================================================ */
+
+.theme-switcher {
+  position: relative;
+}
+
+.theme-switcher__panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0px;
+  max-height: calc(100vh - 70px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  width: 300px;
+  padding: var(--ts-spacing-unit);
+  background: var(--ts-bg-panel);
+  border: 1px solid var(--ts-border-color);
+  border-radius: var(--ts-border-radius);
+  box-shadow: var(--ts-shadow);
+  z-index: 9999;
+  display: none;
+  opacity: .95;
+}
+
+.theme-switcher__panel[data-open="true"] {
+  display: block;
+}
+
+
+/* ============================================================================
+   THEME OPTIONS & SCHEMES
+   ============================================================================ */
+
+.theme-switcher__options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.theme-switcher__option {
+  padding: 6px 0 6px 16px;
+  color: var(--ts-text-primary) !important;
+  font-weight: bold;
+  cursor: pointer;
+  transition: color var(--ts-transition-speed-fast);
+}
+
+.theme-switcher__option:hover {
+  color: var(--ts-text-accent) !important;
+  background: transparent;
+}
+
+.theme-switcher__option[data-active="true"] {
+  color: var(--ts-text-accent) !important;
+  font-weight: bold;
+}
+
+.theme-switcher__schemes {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  transition: grid-template-rows var(--ts-transition-speed-medium) ease-in-out;
+}
+
+.theme-switcher__schemes[data-expanded="true"] {
+  grid-template-rows: 1fr;
+}
+
+.theme-switcher__schemes > * {
+  min-height: 0;
+}
+
+.theme-switcher__scheme {
+  padding: 4px 0 4px 24px;
+  color: var(--ts-text-primary);
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: color var(--ts-transition-speed-fast);
+}
+
+.theme-switcher__scheme:hover {
+  color: var(--ts-text-accent);
+}
+
+.theme-switcher__scheme[data-active="true"] {
+  color: var(--ts-text-accent);
+  font-weight: 800;
+}
+
+#theme-switcher-button {
+	font-weight:bold !important
+}
+
+/* no theme active */
+#theme-switcher-button:hover,
+.theme-switcher__option:hover {
+  background: #8a9ba826;
+}
+
+/* theme active: --hover-bg, else transparent (the old behavior) */
+:root:has(#theme-switcher-css) #theme-switcher-button:hover,
+:root:has(#theme-switcher-css) .theme-switcher__option:hover {
+/*   background: var(--_hover-bg, transparent); */
+	background: transparent;
+	color: var(--c-primary-light);
+}
+
+:root:has(#theme-switcher-css) #theme-switcher-button {
+	color: var(--c-primary);
+/* 	filter: brightness(150%) */
+}
+
+
+/* ============================================================================
+   SECTION - Reusable collapsible section component
+   ============================================================================ */
+
+.theme-switcher__section {
+  margin-top: var(--ts-spacing-unit);
+}
+
+.theme-switcher__section-header {
+  display: block;
+  width: 100%;
+  padding: 6px var(--ts-spacing-unit) 10px;
+  background: var(--ts-bg-button);
+  color: var(--ts-text-primary);
+  border: none;
+  border-radius: var(--ts-border-radius);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: color var(--ts-transition-speed-fast);
+}
+
+.theme-switcher__section-header:hover {
+  color: var(--ts-text-accent);
+}
+
+.theme-switcher__section-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  /* 1. Hidden on close — snap to visible instantly at start of open */
+  visibility: hidden;
+  transition: grid-template-rows var(--ts-transition-speed) ease-in-out,
+              visibility var(--ts-transition-speed) step-end;
+}
+
+.theme-switcher__section-content[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  /* 2. Snap visible immediately so the expand animation plays */
+  visibility: visible;
+  transition: grid-template-rows var(--ts-transition-speed) ease-in-out,
+              visibility var(--ts-transition-speed) step-start;
+}
+
+.theme-switcher__section-content > * {
+  min-height: 0;
+}
+
+/* 3. Collapse fix: delay the padding snap until the close animation finishes
+      (visibility hides content at that same moment, so there's no visible jump).
+      On open, the [data-expanded="false"] rule is removed and padding restores
+      instantly — fine, because the grid track is still 0fr and clips everything. */
+.theme-switcher__section-content[data-expanded="false"] > * {
+  padding-top: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+  transition: padding 0s var(--ts-transition-speed);
+}
+
+/* Optional chevron indicator — uncomment to enable
+.theme-switcher__section-header::after {
+  content: '▼';
+  float: right;
+  font-size: 0.75rem;
+  transform: rotate(-90deg);
+  transition: transform var(--ts-transition-speed);
+  margin-top: 3px;
+  margin-left: 5px;
+}
+
+.theme-switcher__section-header[data-expanded="true"]::after {
+  transform: rotate(0deg);
+}
+*/
+
+
+/* ============================================================================
+   COLOR EDITOR - Custom color rows and inputs
+   ============================================================================ */
+
+.theme-switcher__colors {
+  padding: var(--ts-spacing-unit) 0;
+  margin-bottom: -10px;
+}
+
+.theme-switcher__color-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ts-spacing-unit);
+  margin-bottom: 6px;
+  padding: 2px;
+  transition: background-color var(--ts-transition-speed-fast);
+}
+
+.theme-switcher__color-row[data-modified="true"] {
+  border-left: 3px solid var(--ts-text-accent);
+  padding-left: 5px;
+}
+
+.theme-switcher__color-label {
+  flex: 0 0 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 30px;
+  font-size: 0.8125rem;
+  text-align: center;
+  color: var(--ts-text-primary);
+  transition: color var(--ts-transition-speed-fast), font-weight var(--ts-transition-speed-fast);
+}
+
+.theme-switcher__color-row[data-modified="true"] .theme-switcher__color-label {
+  /* color: var(--ts-text-accent); */
+  color: var(--ts-text-primary);
+  font-weight: 600;
+}
+
+.theme-switcher__color-controls {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+.theme-switcher__color-input {
+  width: 24px;
+  height: 24px;
+  border: none;
+}
+
+.theme-switcher__color-input:not(:focus) {
+  color: transparent;
+  text-shadow: none;
+}
+
+/* Individual color reset button */
+.theme-switcher__color-reset {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  color: var(--ts-text-primary);
+  border: none;
+  border-radius: 3px;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--ts-transition-speed-fast);
+}
+
+.theme-switcher__color-reset:hover {
+  color: var(--c-primary);
+}
+
+/* Pin button — hidden until row is modified, always visible when pinned */
+.theme-switcher__color-pin {
+  visibility: hidden;
+  pointer-events: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0 2px;
+  transition: opacity var(--ts-transition-speed-fast);
+  flex-shrink: 0;
+  color: #fff;
+}
+
+.theme-switcher__color-row[data-modified="true"] .theme-switcher__color-pin {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.theme-switcher__color-pin[data-pinned="true"] {
+  filter: drop-shadow(0 0 2px currentColor);
+  color: var(--c-primary);
+}
+
+.theme-switcher__color-pin:hover {
+  color: var(--c-primary-light);
+}
+
+/* Separator shown only when snippets are pinned into the color section */
+.theme-switcher__pinned-separator {
+  display: none !important;
+}
+
+/* Visual separator above pinned snippets when present */
+.theme-switcher__pinned-snippets:not(:empty) {
+  margin-top: 10px;
+  border-top: 1px solid rgba(255,255,255,0.1);
+}
+
+
+/* ============================================================================
+   COLLAPSIBLE - Shared header / chevron / body used by snippet categories,
+   individual snippets and color groups.
+   Structure:  header > info > [chevron, title]   +   body > (inner wrapper)
+   State:      data-expanded="true|false" on both the chevron and the body
+   Variants:   header--group, header--category, body--category
+   (Top-level sections and the schemes list use their own components above.)
+   ============================================================================ */
+
+.theme-switcher__collapsible-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+	padding: 2px 2px 2px 5px;
+	margin-left: 4px;
+	cursor: pointer;
+  transition: color var(--ts-transition-speed-fast) ease-in-out,
+              background-color var(--ts-transition-speed-fast);
+	font-weight: bold;
+  font-size: 0.875rem;
+}
+
+.theme-switcher__color-group .theme-switcher__collapsible-header--group {
+	text-transform: uppercase;
+}
+
+.theme-switcher__collapsible-header:hover {
+  background: transparent;
+  color: var(--c-primary);
+}
+
+.theme-switcher__collapsible-header:hover .theme-switcher__collapsible-title {
+  color: var(--c-primary);
+}
+
+.theme-switcher__collapsible-info {
+  display: flex;
+  align-items: flex-start;
+  flex: 1;
+}
+
+.theme-switcher__collapsible-header--category .theme-switcher__collapsible-info {
+  align-items: center;
+}
+
+.theme-switcher__collapsible-title {
+  max-width: 200px;
+  color: var(--ts-text-primary);
+  transition: color var(--ts-transition-speed-fast) ease-in-out;	
+	margin-left: 6px;
+}
+
+.theme-switcher__collapsible-header--category .theme-switcher__collapsible-title {
+  max-width: none;
+  color: var(--ts-text-primary);
+}
+
+.theme-switcher__collapsible-chevron {
+  display: inline-block;
+  transition: transform var(--ts-transition-speed-fast);
+  vertical-align: 0;
+}
+
+.theme-switcher__collapsible-title .theme-switcher__collapsible-chevron {
+	margin-left: 4px;
+}
+
+.theme-switcher__collapsible-chevron[data-expanded="true"] {
+  transform: rotate(90deg);
+}
+
+.theme-switcher__collapsible-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  transition: grid-template-rows var(--ts-transition-speed) ease-in-out;
+}
+
+.theme-switcher__collapsible-body[data-expanded="true"] {
+  grid-template-rows: 1fr;
+}
+
+.theme-switcher__collapsible-body > * {
+  min-height: 0;
+}
+
+.theme-switcher__collapsible-body--category {
+  background: var(--c-surface-3);
+  border-radius: 6px;
+}
+
+
+/* ============================================================================
+   COLOR GROUPS - Group-specific styles (header/body come from COLLAPSIBLE above)
+   ============================================================================ */
+
+/* Reset button at the bottom of each group */
+.theme-switcher__color-group-reset {
+  display: block;
+  width: 80%;
+  margin: calc(var(--ts-spacing-unit) * 2) auto 10px;
+  padding: 6px 0 10px;
+  background: var(--c-surface-3);
+  color: var(--ts-text-primary);
+  border: none;
+  border-radius: var(--ts-border-radius);
+  font-weight: 600;
+  cursor: pointer;
+  transition: color var(--ts-transition-speed-fast);
+}
+
+.theme-switcher__color-group-reset:hover {
+  color: var(--ts-text-error);
+}
+
+
+/* ============================================================================
+   SNIPPETS - CSS snippet management
+   ============================================================================ */
+
+.theme-switcher__snippets-list {
+  margin-top: 4px;
+}
+
+.theme-switcher__snippet {
+  margin-bottom: 4px;
+}
+
+.theme-switcher__snippet--pinned {
+  padding-top: 10px;
+}
+
+.theme-switcher__snippet-search {
+  padding: 6px;
+  font-size: 12px;
+  border: none;
+  background: var(--c-surface-3);
+  color: inherit;
+  margin: var(--ts-spacing-unit) 4px 4px;
+  border-radius: 5px;
+}
+
+.theme-switcher__snippet-search:focus-visible {
+  box-shadow: 0 0 0 1px var(--c-primary);
+  outline: none;
+}
+
+/* Pin button for snippets */
+.theme-switcher__snippet-pin {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #fff;
+  margin-top: -1px;
+  margin-right: -5px;
+  margin-left: -10px;
+}
+
+.theme-switcher__snippet-pin:hover {
+  color: var(--c-primary);
+}
+
+.theme-switcher__snippet-pin[data-pinned="true"] {
+  color: var(--c-primary-light);
+}
+
+.theme-switcher__snippet-pin[data-pinned="true"]:hover {
+  color: var(--c-primary);
+}
+
+/* Toggle switch */
+.theme-switcher__toggle {
+  position: relative;
+  width: 20px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--c-tag-chips);
+  cursor: pointer;
+  transition: background var(--ts-transition-speed-fast);
+  flex-shrink: 0;
+}
+
+.theme-switcher__toggle-checkbox {
+  margin-right: 3px;
+}
+
+.theme-switcher__toggle[data-active="true"] {
+  background: var(--ts-text-accent);
+}
+
+.theme-switcher__toggle-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left var(--ts-transition-speed-fast);
+}
+
+.theme-switcher__toggle[data-active="true"] .theme-switcher__toggle-thumb {
+  left: 10px;
+}
+
+/* Scope selection panel */
+.theme-switcher__scope-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  margin: 4px 0;
+  background: var(--c-card);
+  border-radius: 4px;
+}
+
+.theme-switcher__scope-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 20px 4px 5px;
+  margin-bottom: 2px;
+}
+
+.theme-switcher__scope-option:hover {
+  cursor: pointer;
+}
+
+.theme-switcher__scope-option:hover .theme-switcher__scope-checkbox {
+  box-shadow: 0px 0px 0px 3px var(--c-primary);
+}
+
+.theme-switcher__scope-option:hover .theme-switcher__scope-label {
+  color: var(--c-primary);
+}
+
+.theme-switcher__scope-option--global {
+	border-bottom: 1px solid var(--c-surface-3);
+	padding-bottom: 10px; 
+}
+
+.theme-switcher__scope-label {
+  color: var(--ts-text-primary);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: color var(--ts-transition-speed-fast) ease-in-out;
+}
+
+.theme-switcher__scope-checkbox {
+  margin-right: -18px;
+  cursor: pointer;
+  transition: all var(--ts-transition-speed-fast) ease-in-out;
+}
+
+/* Variables panel */
+.theme-switcher__vars-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  background: var(--card);
+  border-radius: 4px;
+}
+
+.theme-switcher__var-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  margin-top: 4px;
+}
+
+.theme-switcher__var-label {
+  color: var(--ts-text-primary);
+  font-size: 0.875rem;
+}
+
+.theme-switcher__var-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.theme-switcher__var-input {
+  width: 55px;
+  padding: 2px 4px;
+  border: 1px solid var(--ts-border-color);
+  border-radius: 3px;
+  background: white;
+  color: #000;
+}
+
+.theme-switcher__var-select {
+  padding: 2px 6px 2px 4px;
+  border: 1px solid var(--ts-border-color);
+  border-radius: 3px;
+  background: white;
+  color: #000;
+  cursor: pointer;
+}
+
+.theme-switcher__color-input.theme-switcher__var-input {
+  width: 24px !important;
+  height: 24px !important;
+}
+
+input.theme-switcher__var-input[type="text"] {
+  width: 150px;
+}
+
+
+/* Disable all snippets button */
+.theme-switcher__disable-all {
+  display: block;
+  width: 80%;
+  margin: 15px auto calc(var(--ts-spacing-unit) / 2);
+  padding: 6px 0 10px;
+  background: var(--c-surface-3);
+  color: var(--ts-text-primary);
+  border: none;
+  border-radius: var(--ts-border-radius);
+  font-weight: 600;
+  cursor: pointer;
+  transition: color var(--ts-transition-speed-fast);
+}
+
+.theme-switcher__disable-all:hover {
+  color: var(--ts-text-error);
+}
+
+
+/* ============================================================================
+   FAVORITES
+   ============================================================================ */
+
+.theme-switcher__favorites-save-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 14px;
+  margin-bottom: 8px;
+}
+
+.theme-switcher__favorites-name-input {
+  flex: 1;
+  padding: 6px;
+	padding-bottom: 5px;
+	font-size: 12px;
+  border: none;
+  background: var(--c-surface-3);
+  color: inherit;
+  margin-left: 5px;
+	border-radius: 5px;
+}
+
+.theme-switcher__favorites-name-input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--c-primary);
+}
+
+.theme-switcher__favorites-save-btn {
+  background: transparent;
+  border: none;
+  color: var(--c-primary-light);
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.theme-switcher__favorites-save-btn:hover {
+  color: var(--c-primary);
+}
+
+.theme-switcher__favorites-empty {
+  opacity: 0.6;
+  font-size: 12px;
+  padding: 4px 0;
+}
+
+.theme-switcher__favorite-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  margin-left: 15px;
+}
+
+.theme-switcher__favorite-swatches {
+  display: flex;
+  gap: 2px;
+}
+
+.theme-switcher__favorite-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.theme-switcher__favorite-name {
+  flex: 1;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-switcher__favorite-apply,
+.theme-switcher__favorite-delete {
+  background: transparent;
+  border: none;
+  color: var(--c-primary-light);
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: bold;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.theme-switcher__favorite-apply:hover {
+  color: var(--c-primary);
+}
+
+.theme-switcher__favorite-delete {
+  color: var(--c-danger-light);
+}
+
+.theme-switcher__favorite-delete:hover {
+  color: var(--c-danger);
+}
+
+
+/* ============================================================================
+   DIVIDER
+   ============================================================================ */
+
+.theme-switcher__divider {
+  margin: calc(var(--ts-spacing-unit) * 1.5) 0;
+  border: 0;
+}
+
+
+/* ============================================================================
+   COLORIS PICKER - Overrides
+   ============================================================================ */
+
+/* Note: left/top values are layout-specific — adjust if the panel position changes */
+.clr-picker.clr-left.clr-open {
+  background-color: var(--c-surface-2);
+  opacity: .95;
+  z-index: 10000;
+  position: fixed !important;
+  left: 95rem !important;
+  top: 300px !important;
+}
+
+.clr-field {
+  width: 24.5px !important;
+}
+
+.clr-field button {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  border-radius: 0;
+  border: 1px dotted white !important;
+}
+
+.clr-field button::after {
+  box-shadow: none !important;
+}
+
+
+/* Linked ("base color") mode */
+
+.theme-switcher__mode {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 0 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.theme-switcher__mode-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.theme-switcher__mode-label {
+  flex: 1;
+}
+.theme-switcher__mode-options {
+  display: inline-flex;
+  border: 1px solid var(--c-border, #555);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.theme-switcher__mode-option {
+  padding: 2px 10px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+.theme-switcher__mode-option {
+	transition: var(--transition-colors)
+}
+.theme-switcher__mode-option[data-active="false"]:hover {
+	color: var(--c-primary-light)
+}
+.theme-switcher__mode-option[data-active="true"] {
+  background: var(--c-primary, #137cbd);
+  color: var(--c-text-btn, #fff);
+}
+/* Sits under the switch; keeps the shared group-reset look but tighter */
+.theme-switcher__mode-relink {
+  margin: 2px auto 0;
+  padding-bottom: 8px;
+}
+
+/* Rows currently following a base color (no override of their own)*/
+.theme-switcher__color-row[data-linked="true"] .theme-switcher__color-controls::before {
+  content: "🔗";
+  opacity: .8;
+	margin-right: 10px;
+}

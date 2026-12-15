@@ -1,0 +1,8 @@
+name: Scene Tag Categories
+description: Adds a scene tab that shows tags grouped by category (parent tag) for quick tagging.
+version: 0.1.0
+ui:
+  javascript:
+    - SceneTagCategories.js
+  css:
+    - SceneTagCategories.css

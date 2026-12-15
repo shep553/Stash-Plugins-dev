@@ -1,0 +1,34 @@
+.scene-card,
+.group-card,
+.studio-card,
+.image-card,
+.gallery-card,
+.performer-card {
+  transition: all .3s ease-in-out !important;
+}
+
+.scene-card:has(.rating-banner):hover,
+.group-card.card:has(.rating-banner):hover,
+.studio-card.card:has(.rating-banner):hover,
+.image-card.card:has(.rating-banner):hover,
+.gallery-card.card:has(.rating-banner):hover,
+.performer-card.card:has(.rating-banner):hover {
+  background: color-mix(
+    in srgb,
+    var(--rating-color) 40%,
+    transparent
+  ) !important;
+}
+
+.group-card:hover .thumbnail-section::after, 
+.group-card:hover .group-card-image,
+.performer-card:hover .thumbnail-section::before,
+.performer-card:hover .thumbnail-section::after,
+.performer-card:hover .thumbnail-section,
+.scene-card:hover .scene-card-preview,
+.scene-marker-card:hover .scene-card-preview,
+.gallery-card:hover .thumbnail-section,
+.image-card:hover .thumbnail-section {
+  border-bottom-left-radius: 0px !important;
+  border-bottom-right-radius: 0px !important;
+}

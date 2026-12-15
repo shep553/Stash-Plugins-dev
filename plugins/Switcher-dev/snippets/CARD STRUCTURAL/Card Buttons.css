@@ -1,0 +1,36 @@
+.tag-card .card-popovers .minimal.btn.btn-primary,
+.studio-card .card-popovers .minimal.btn.btn-primary,
+.performer-card .card-popovers .minimal.btn.btn-primary,
+.group-card .card-popovers .minimal.btn.btn-primary {
+	color: var(--btn-primary-fg);
+	background-color: var(--btn-primary-bg);
+	border: 2px solid !important;
+	border-color: var(--btn-primary-hover-border) !important;
+	border-radius: 10px;
+	margin-bottom: 5px;
+	margin-right: 5px;
+	margin-left: 0px;
+	width: 100%;
+	padding-right: 6px;
+	padding-left: 0px;
+}
+.tag-card .card-popovers .minimal.btn.btn-primary,
+.studio-card .card-popovers .minimal.btn.btn-primary {
+	margin-top: 5px;
+	margin-left: 5px;
+}
+.tag-card .card-popovers.btn-group .minimal.btn.btn-primary:hover,
+.studio-card .card-popovers.btn-group .minimal.btn.btn-primary:hover,
+.performer-card .card-popovers.btn-group .minimal.btn.btn-primary:hover,
+.group-card .card-popovers.btn-group .minimal.btn.btn-primary:hover {
+	background-color: var(--btn-primary-hover-bg) !important;
+	color: var(--btn-primary-hover-fg) !important;
+	border: 2px solid !important;
+	border-color: var(--btn-primary-hover-border) !important;
+}
+.performer-card .btn-group {
+	left: 1rem !important;
+}
+.group-card .btn-group {
+	left: 15px;
+}

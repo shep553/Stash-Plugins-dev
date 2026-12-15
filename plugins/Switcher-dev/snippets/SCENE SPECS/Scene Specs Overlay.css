@@ -1,0 +1,17 @@
+.scene-specs-overlay {
+	background: var(--specs-background); 
+	border-radius: var(--specs-radius-size);
+  	font-size: var(--specs-font-size);
+	padding: var(--specs-padding);
+	filter: var(--specs-filter);
+	font-weight: var(--specs-font-weight);
+}
+
+/*file size is a plugin and has inline style */
+.scene-specs-overlay span {
+	color: var(--specs-color) !important
+}
+
+.overlay-resolution {
+	font-weight: var(--specs-resolution-font-weight);
+}

@@ -1,0 +1,62 @@
+name: SW_MediaCards-dev
+description: Scene/gallery/image/marker cards with studio logos and placeholders, tag and studio overlay cards, group/performer popover buttons, and inline performer ratings.
+version: 1.0
+url: https://github.com/stash-community/stash-plugins
+settings:
+  useInitials:
+    displayName: Use Initials for Placeholders
+    description: When enabled, shows initials with colored background. When disabled, shows full studio name as text.
+    type: BOOLEAN
+  persistentColors:
+    displayName: Persistent Colors
+    description: Use consistent colors for each studio (based on studio name hash)
+    type: BOOLEAN
+  blurredBackground:
+    displayName: Blurred Background
+    description: Shows a blurred version of the preview image behind the card when the image doesn't fill the full area (e.g. portrait scenes in a landscape card).
+    type: BOOLEAN
+  overlayTagCards:
+    displayName: Overlay Cards - Tags
+    description: Tag cards with the title over the image, details revealed on hover and popover buttons on the thumbnail.
+    type: BOOLEAN
+  overlayStudioCards:
+    displayName: Overlay Cards - Studios
+    description: Studio cards with the title in a strip under the logo, details revealed on hover and popover buttons on the thumbnail.
+    type: BOOLEAN
+  inlinePerformerRating:
+    displayName: Inline Performer Rating
+    description: Shows the performer rating (star + value) at the end of the title row instead of the rating banner on the image. Follows your rating system (full, half, quarter or tenth stars, or decimal).
+    type: BOOLEAN
+  expandTitleScene:
+    displayName: Expand Titles - Scene Cards
+    description: Expand truncated titles on hover for scene cards.
+    type: BOOLEAN
+  expandTitleGallery:
+    displayName: Expand Titles - Gallery Cards
+    description: Expand truncated titles on hover for gallery cards.
+    type: BOOLEAN
+  expandTitleGroup:
+    displayName: Expand Titles - Group Cards
+    description: Expand truncated titles on hover for group cards.
+    type: BOOLEAN
+  scrollTitleScene:
+    displayName: Scroll Titles - Scene Cards
+    description: Scroll truncated titles horizontally on hover instead of expanding (overrides Expand).
+    type: BOOLEAN
+  scrollTitleGallery:
+    displayName: Scroll Titles - Gallery Cards
+    description: Scroll truncated titles horizontally on hover instead of expanding (overrides Expand).
+    type: BOOLEAN
+  scrollTitleGroup:
+    displayName: Scroll Titles - Group Cards
+    description: Scroll truncated titles horizontally on hover instead of expanding (overrides Expand).
+    type: BOOLEAN
+  scrollTitleStudio:
+    displayName: Scroll Titles - Studio Cards
+    description: Scroll truncated titles horizontally on hover instead of expanding (overrides Expand).
+    type: BOOLEAN
+ui:
+  css:
+    - MediaCards.css
+  javascript:
+    - MediaCards.js

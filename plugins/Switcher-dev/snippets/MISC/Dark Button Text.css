@@ -1,0 +1,21 @@
+
+#configModal .btn.btn-primary.btn-sm.active,
+#configModal  .btn.btn-sm.active.btn-success,
+#buttons-container .btn.active.btn-success,
+.theme-switcher__mode-option[data-active="true"],
+.stash-id-pill,
+.badge-secondary,
+.badge-info,
+#configuration-tabs-tabpane-system .btn-secondary,
+#tasks-panel .btn-secondary,
+.btn-primary:disabled,
+.btn-primary:disabled:hover,
+.btn-primary {	
+	color: var(--c-surface-1);
+}
+
+#date-picker-portal .react-datepicker__day--keyboard-selected.react-datepicker__day--today,
+#date-picker-portal .react-datepicker__day--selected {	
+	color: var(--c-surface-1) !important
+}
+

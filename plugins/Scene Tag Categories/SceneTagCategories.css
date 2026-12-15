@@ -1,0 +1,235 @@
+:root {
+  --tcat-group-bg: var(--c-surface-2);
+  --tcat-tag-fg: var(--c-text-body);
+  --tcat-tag-hover-bg: rgba(255, 255, 255, 0.14);
+  --tcat-selected-bg: var(--c-tag-chips);
+  --tcat-selected-fg: var(--c-text-body);
+}
+
+
+/* ---- tab ---- */
+.tag-cat-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: .5rem 0;
+	margin-left: 5px;
+}
+.tag-cat-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+	margin-top: 10px;
+}
+
+/* Desktop: same pattern as the Edit/Queue tabs - toolbar static, only the list scrolls.
+   Needs :has() (Chrome 120+, Firefox 121+). */
+@media (min-width: 1200px) {
+  .scene-tabs .tab-content:has(> .tab-pane.active > .tag-cat-pane) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .scene-tabs .tab-content > .tab-pane.active:has(> .tag-cat-pane) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .tag-cat-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .tag-cat-toolbar { flex: 0 0 auto; }
+  .tag-cat-list { flex: 1 1 auto; min-height: 0; }
+}
+.tag-cat-search { max-width: 16rem; }
+.tag-cat-search-wrap .clearable-text-field-clear.btn.btn-secondary {
+	color: var(--c-danger-light);
+	font-size: 15px;
+	margin-top: 0	
+}
+.tag-cat-search-wrap .clearable-text-field-clear.btn.btn-secondary:hover {
+	color: var(--c-danger);
+}
+.tag-cat-search-wrap { position: relative; flex: 1 1 auto; max-width: 16rem; }
+
+
+.tag-cat-actions { display: flex; gap: 0.4rem; margin-left: auto; }
+.tag-cat-empty { color: #aab; text-align: center; padding: 1rem; }
+
+.tag-cat-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 0.15rem 0.25rem;
+  padding: .6rem;
+  margin-bottom: .6rem;
+	margin-left: 5px;
+	margin-right: 5px;
+  background: var(--tcat-cat-bg, var(--tcat-group-bg));
+  border-radius: 3px;
+}
+
+.tag-cat-tag {
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  padding: 0.2rem 0.65rem;
+  color: var(--tcat-cat-fg, var(--tcat-tag-fg));
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.tag-cat-tag:hover { background: var(--tcat-tag-hover-bg); }
+.tag-cat-tag:focus-visible { outline: 2px solid var(--tcat-selected-bg); outline-offset: 1px; }
+.tag-cat-tag.selected {
+  background: var(--tcat-cat-selected-bg, var(--tcat-selected-bg));
+  color: var(--tcat-selected-fg);
+}
+
+/* ---- config modal ---- */
+.tag-cat-config-list { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.tag-cat-config-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  margin-bottom: 0.25rem;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 3px;
+  cursor: grab;
+}
+.tag-cat-grip { opacity: 0.5; letter-spacing: -2px; }
+.tag-cat-config-name { flex: 1; }
+
+/* ---- per-category styling ----
+   Tag links across the app get a class per category: .tag-cat-<category tag id>
+   (a tag in several categories gets several). The tab's groups and buttons carry
+   data-tag-category="<id>"; override the variables above there, e.g.:
+
+[data-tag-category="12"] {
+  --tcat-cat-bg: #3b4a5a;
+  --tcat-cat-selected-bg: #c0392b;
+}
+.tag-item.tag-cat-12 {
+  background-color: #3b4a5a;
+}
+*/
+
+
+
+/* SCENE */
+/* GROUP MAKEUP */
+/* [data-tag-category="6652"], */
+.tag-cat-tag.selected[data-tag-category="6652"],
+.tag-item.tag-link.tag-cat-6652.badge.badge-secondary {
+  color: black;
+  background-color: #ffb86c;
+	border-color: transparent;
+}
+
+/* SHOT TYPE */
+/* [data-tag-category="6657"], */
+.tag-cat-tag.selected[data-tag-category="6657"],
+.tag-item.tag-link.tag-cat-6657.badge.badge-secondary {
+  color: black;
+  background-color: #f1fa8c;
+	border-color: transparent;
+}
+
+/* LOCATIONS */    
+/* [data-tag-category="6656"], */
+.tag-cat-tag.selected[data-tag-category="6656"],
+.tag-item.tag-link.tag-cat-6656.badge.badge-secondary {
+  color: black;
+  background-color: #50fa7b;
+	border-color: transparent;
+}
+
+/* SURFACES */
+/* [data-tag-category="6659"], */
+.tag-cat-tag.selected[data-tag-category="6659"],
+.tag-item.tag-link.tag-cat-6659.badge.badge-secondary {
+  color: #000;
+  background-color: #06C135;
+	border-color: transparent;
+}
+ /* THEME */
+/* [data-tag-category="6660"], */
+.tag-cat-tag.selected[data-tag-category="6660"],
+.tag-item.tag-link.tag-cat-6660.badge.badge-secondary {
+  color: black;
+  background-color: #00d1ff;
+	border-color: transparent;
+}
+/* PEOPLE */
+/* RACE */
+/* [data-tag-category="6662"], */
+.tag-cat-tag.selected[data-tag-category="6662"],
+.tag-item.tag-link.tag-cat-6662.badge.badge-secondary {
+  color: #000;
+  background-color: #009dff;
+	border-color: transparent;
+}
+/* AGE GROUP */
+/* [data-tag-category="6674"], */
+.tag-cat-tag.selected[data-tag-category="6674"],
+.tag-item.tag-link.tag-cat-6674.badge.badge-secondary {
+  color: #ffffff;
+  background-color: #07f;
+	border-color: transparent;
+}
+/* GENITALS */
+/* [data-tag-category="6664"], */
+.tag-cat-tag.selected[data-tag-category="6664"],
+.tag-item.tag-link.tag-cat-6664.badge.badge-secondary {
+  color: #000;
+  background-color: #BD93F9;
+	border-color: transparent;
+}
+/* CLOTHING */
+/* [data-tag-category="6665"], */
+.tag-cat-tag.selected[data-tag-category="6665"],
+.tag-item.tag-link.tag-cat-6665.badge.badge-secondary {
+  color: #fff;
+  background-color: #A164F6;
+	border-color: transparent;
+}
+/* ACTION */
+/* ACCESORIES */
+/* [data-tag-category="6667"], */
+.tag-cat-tag.selected[data-tag-category="6667"],
+.tag-item.tag-link.tag-cat-6667.badge.badge-secondary {
+  color: #000;
+  background-color: #FF7AF6;
+	border-color: transparent;
+}
+/* ACTS */
+/* [data-tag-category="6668"], */
+.tag-cat-tag.selected[data-tag-category="6668"],
+.tag-item.tag-link.tag-cat-6668.badge.badge-secondary {
+  color: #fff;
+  background-color: #FF10F0;
+	border-color: transparent;
+}
+/* FINISHERS */
+/* [data-tag-category="6669"], */
+.tag-cat-tag.selected[data-tag-category="6669"],
+.tag-item.tag-link.tag-cat-6669.badge.badge-secondary {
+  color: #fff;
+  background-color: #ba04ae;
+	border-color: transparent;
+}
+/* NOTABLES */
+/* [data-tag-category="6760"], */
+.tag-cat-tag.selected[data-tag-category="6760"],
+.tag-item.tag-link.tag-cat-6760.badge.badge-secondary {
+  color: #fff;
+  background-color: #ff5555;
+	border-color: transparent;
+}

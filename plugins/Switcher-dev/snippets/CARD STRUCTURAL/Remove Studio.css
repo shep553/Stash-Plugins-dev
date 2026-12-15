@@ -1,0 +1,14 @@
+.image-card .studio-thumb,
+.scene-card .studio-thumb,
+.gallery-card .studio-thumb {
+  display: none !important;
+}
+.scene-card.card .card-section:has(> .studio-thumb) {
+	display: block;
+}
+.gallery-card .card-section:has(> .studio-thumb) {
+	display: block;
+}
+.image-card .card-section:has(> .studio-thumb) {
+	display: block;
+}

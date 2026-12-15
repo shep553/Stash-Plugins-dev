@@ -1,0 +1,11 @@
+.image-card .image-card__description,
+.scene-card .scene-card__description,
+.gallery-card .gallery-card__description {
+	display: none !important;
+}
+
+.image-card .image-card__details, 
+.scene-card .scene-card__details, 
+.gallery-card .gallery-card__details {
+	margin-bottom: .5rem;
+}

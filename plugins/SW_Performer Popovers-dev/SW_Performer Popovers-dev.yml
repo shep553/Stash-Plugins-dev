@@ -1,0 +1,13 @@
+name: SW_Performer Popovers-dev
+description: Adds gender and rating classes to .performer-tag-container in card hover popovers, with a circular image crop and an in-page editor
+version: 0.6.0
+ui:
+  javascript:
+    - PerformerPopovers.js
+  css:
+    - PerformerPopovers.css
+settings:
+  previewTrigger:
+    displayName: Preview as editor trigger
+    description: Open the image editor from a popover-style preview left of the performer name instead of the crop button on the header image
+    type: BOOLEAN

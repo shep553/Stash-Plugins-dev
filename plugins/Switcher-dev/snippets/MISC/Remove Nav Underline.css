@@ -1,0 +1,7 @@
+:root {
+	--nav-top-indicator:        transparent;
+  --nav-top-hover-indicator:  transparent;
+
+  --nav-tabs-indicator:       transparent;
+  --nav-tabs-hover-indicator: transparent;
+}

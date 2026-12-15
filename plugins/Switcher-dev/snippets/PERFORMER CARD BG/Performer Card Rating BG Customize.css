@@ -1,0 +1,9 @@
+.performer-card .thumbnail-section::before {
+	opacity: var(--before)
+}
+.performer-card:hover .thumbnail-section::after {
+  opacity: var(--after)
+}
+.performer-card-image { 
+	filter: var(--filter);
+}

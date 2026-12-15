@@ -1,0 +1,303 @@
+.performer-tag-container.rating-100-2 { --rating-color: var(--rating-color-2)}
+.performer-tag-container.rating-100-4 { --rating-color: var(--rating-color-4)}
+.performer-tag-container.rating-100-6 { --rating-color: var(--rating-color-6)}
+.performer-tag-container.rating-100-8 { --rating-color: var(--rating-color-8)}
+.performer-tag-container.rating-100-10 { --rating-color: var(--rating-color-10)}
+.performer-tag-container.rating-100-12 { --rating-color: var(--rating-color-12)}
+.performer-tag-container.rating-100-14 { --rating-color: var(--rating-color-14)}
+.performer-tag-container.rating-100-16 { --rating-color: var(--rating-color-16)}
+.performer-tag-container.rating-100-18 { --rating-color: var(--rating-color-18)}
+.performer-tag-container.rating-100-20 { --rating-color: var(--rating-color-20)}
+
+.performer-tag-container {
+	background: transparent
+}
+/*.performer-tag-container .tag-item.badge.badge-secondary {
+  background-color: transparent;
+	color: #fff;
+}*/
+/*.performer-tag-container .tag-item.badge-secondary { opacity: .8; transition: opacity var(--ease); }*/
+.performer-tag-container:hover .tag-item.badge-secondary,
+.performer-tag-container .tag-item.badge-secondary:hover { 
+	color: var(--c-primary);
+}
+.performer-tag-container.rating-100-2 .image-thumbnail,
+.performer-tag-container.rating-100-4 .image-thumbnail,
+.performer-tag-container.rating-100-6 .image-thumbnail,
+.performer-tag-container.rating-100-8 .image-thumbnail,
+.performer-tag-container.rating-100-10 .image-thumbnail,
+.performer-tag-container.rating-100-12 .image-thumbnail,
+.performer-tag-container.rating-100-14 .image-thumbnail,
+.performer-tag-container.rating-100-16 .image-thumbnail,
+.performer-tag-container.rating-100-18 .image-thumbnail {
+	background: linear-gradient(0deg, color-mix(in srgb, #000 0%, transparent) 60%, var(--rating-color) 100%);
+}
+.performer-tag-container.rating-100-20 .image-thumbnail {
+	background: linear-gradient(0deg, color-mix(in srgb, #000 0%, rgb(0 0 0 / 0)) 0%, var(--rating-color) 100%);
+}
+
+.hover-popover-content .performer-tag-container a.performer-tag:after {
+  position: absolute;
+  right: 0px;
+  top: 0px;
+  content: "";
+  width: 100%;
+  height: 100%;
+  background-image: linear-gradient(0deg, #000 100%, var(--rating-color) 100%);
+  /*transition: opacity 0.3s ease-in-out;*/
+  z-index: -1;
+  opacity: 1;
+}
+/*.performer-tag-container:hover a.performer-tag:after {
+  opacity: 1;
+}*/
+.performer-tag-container a {
+  transition: filter .3s ease-in-out;
+}
+.performer-tag-container a:hover {
+  filter: brightness(1.25);
+}
+
+.performer-tag-container .tag-item.tag-link a ,
+.performer-tag-container .tag-item.badge.badge-secondary {
+	padding: 0;
+}
+
+
+/* Wrapping grid of fixed-width cells: image on top, name underneath */
+.hover-popover-content:has(> .performer-tag-container) {
+  --ppi-size: 5.5rem;  /* circle diameter */
+  --ppi-cell: 8.5rem;  /* width of each performer cell */
+  --ppi-cols: 3;    	 /* max performers per row */
+  --ppi-gap: 0.75rem;
+  --ppi-pad: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ppi-gap);
+  padding: var(--ppi-pad);
+  box-sizing: border-box;
+  /* cells + gaps + padding + popover border (2px) + 2px slack so the last column isn't squeezed out */
+  max-width: min(90vw, calc(var(--ppi-cols) * var(--ppi-cell) + (var(--ppi-cols) - 1) * var(--ppi-gap) + 2 * var(--ppi-pad) + 4px));
+
+}
+
+
+.hover-popover-content .performer-tag-container {
+  --ppi-x: 50%;     /* focal point, horizontal */
+  --ppi-y: 2%;     /* focal point, vertical (upper third) */
+  --ppi-zoom: 2.5;
+	--ppi-rotate: 0deg;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: var(--ppi-cell);
+  margin: 0;
+  padding: 0;
+  text-align: center;
+}
+
+
+.hover-popover-content .performer-tag-container.tag-item {
+  max-width: 100%;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hover-popover-content .performer-tag-container a.performer-tag {
+  display: block;
+  flex: none;
+  width: var(--ppi-size);
+  height: var(--ppi-size);
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.hover-popover-content .performer-tag-container a.performer-tag img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: var(--ppi-fit, cover);
+  object-position: var(--ppi-x) var(--ppi-y);
+  transform: translate(calc(50% - var(--ppi-x)), calc(50% - var(--ppi-y))) rotate(var(--ppi-rotate)) translate(calc(var(--ppi-x) - 50%), calc(var(--ppi-y) - 50%)) scale(var(--ppi-zoom));
+  transform-origin: var(--ppi-x) var(--ppi-y);
+}
+
+/* ---------- Popover image editor ---------- */
+#performer-page .detail-header-image {
+  position: relative;
+}
+
+.detail-header.collapsed .minimal.ppi-edit.btn.btn-primary {
+  position: absolute;
+  right: 11.5rem;
+  bottom: -.5rem;
+  z-index: 2;
+  opacity: 0;
+	transition: all .3s ease-in-out !important
+}
+.detail-header.full-width .minimal.ppi-edit.btn.btn-primary {
+  position: absolute;
+  right: 22rem;
+  bottom: -.5rem;
+  z-index: 2;
+  opacity: 0;
+	transition: all .3s ease-in-out !important
+}
+
+.detail-header div.detail-container div.detail-header-image:hover .ppi-edit.btn {
+	opacity: .65
+}
+
+
+/* Same crop rules as the popover, so the preview matches what you get */
+.ppi-crop {
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #000;
+}
+
+.ppi-crop img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: var(--ppi-fit, cover);
+  object-position: var(--ppi-x) var(--ppi-y);
+  transform: translate(calc(50% - var(--ppi-x)), calc(50% - var(--ppi-y))) rotate(var(--ppi-rotate)) translate(calc(var(--ppi-x) - 50%), calc(var(--ppi-y) - 50%)) scale(var(--ppi-zoom));
+  transform-origin: var(--ppi-x) var(--ppi-y);
+  pointer-events: none;
+  user-select: none;
+}
+
+.ppi-crop-large {
+  cursor: grab;
+  touch-action: none;
+}
+
+.ppi-crop-large:active {
+  cursor: grabbing;
+}
+
+.ppi-crop-actual {
+  width: var(--ppi-size, 4rem);
+  height: var(--ppi-size, 4rem);
+}
+
+.ppi-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+
+.ppi-editor-side {
+  flex: 1 1 14rem;
+}
+
+.ppi-field {
+  display: grid;
+  grid-template-columns: 4rem 1fr 5rem;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.ppi-field .form-control {
+  color: #fff;
+  background-color: var(--input-light-bg);
+  border: 1px solid transparent;
+}
+
+.ppi-field label {
+  margin: 0;
+}
+
+/* ---------- Preview trigger (used instead of the crop button when enabled) ---------- */
+.ppi-title-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.ppi-preview {
+  width: var(--ppi-preview-size, 5.5rem);
+  height: var(--ppi-preview-size, 5.5rem);
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  transition: filter 0.3s ease-in-out;
+}
+
+.ppi-preview:hover {
+  filter: brightness(1.25);
+}
+
+
+/* ---------- Detail header layout (preview trigger mode) ----------
+   Preview circle spans name / alias / rating; details row sits below it;
+   Edit / Merge / Delete move to the top right of the detail container. */
+.detail-header:not(.edit) .detail-container {
+  position: relative;
+}
+ 
+.detail-header:not(.edit) .performer-head:has(> .ppi-title-row) {
+  display: grid !important;
+  grid-template-columns: auto 1fr;
+  column-gap: 1rem;
+  align-content: start;
+	margin-top: 2rem
+}
+ 
+.detail-header:not(.edit) .performer-head:has(> .ppi-title-row) > * {
+  grid-column: 2;
+}
+ 
+.detail-header:not(.edit) .performer-head > .ppi-title-row {
+  display: contents;
+}
+ 
+.detail-header:not(.edit) .performer-head > .ppi-title-row > .ppi-preview {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: center;
+}
+ 
+.detail-header:not(.edit) .performer-head > .ppi-title-row > h2 {
+  grid-column: 2;
+  grid-row: 1;
+  
+}
+ 
+.detail-header:not(.edit) .performer-head:has(> .ppi-title-row) > .detail-group {
+  grid-column: 1 / -1;
+	margin-left: 1rem;
+	margin-top: 1rem;
+}
+ 
+.detail-header:not(.edit) .performer-head:has(> .ppi-title-row) > .col:last-child {
+  position: absolute;
+  top: -2rem;
+  right: 0rem;
+  z-index: 3;
+  flex: none;
+  width: auto;
+  max-width: none;
+  padding: 0;
+}
+ 
+.detail-header:not(.edit) .performer-head:has(> .ppi-title-row) > .col:last-child .row {
+  margin: 0;
+}
+
+.performer-head .details-edit.mb-2 button.btn.btn-secondary {
+	display: none;
+}

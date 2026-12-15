@@ -1,0 +1,17 @@
+.performer-card:has(.rating-banner),
+.studio-card:has(.rating-banner),
+.group-card:has(.rating-banner),
+.gallery-card:has(.rating-banner),
+.image-card:has(.rating-banner),
+.scene-card:has(.rating-banner) {
+   border: 1px solid var(--rating-color);
+}
+
+.performer-card:hover,
+.studio-card:hover,
+.group-card:hover,
+.gallery-card:hover,
+.image-card:hover,
+.scene-card:hover {
+  border-color: var(--media-card-border-hover);
+}

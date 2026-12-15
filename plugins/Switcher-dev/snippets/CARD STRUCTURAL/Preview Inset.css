@@ -1,0 +1,13 @@
+.scene-card .scene-card-preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 25px 10px var(--c-bg);
+  pointer-events: none;
+	transition: var(--transition-colors);
+	opacity: 1
+}
+
+.scene-card:hover .scene-card-preview::after {
+   opacity: 0
+ }

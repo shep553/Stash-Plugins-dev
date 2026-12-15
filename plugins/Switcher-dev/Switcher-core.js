@@ -1,36 +1,153 @@
-(async () => {
-  // =========================================================================
-  // CONFIGURATION
-  // =========================================================================
+/*
+ * Switcher core: theme / scheme / snippet / favorites engine for Stash.
+ *
+ * The UI lives in a separate file and talks to this through
+ * window.ThemeSwitcherCore (same export names as before) and, one-way,
+ * through window.UIManager (wrapped by the `ui` proxy below, so a missing UI
+ * or a missing method is a silent no-op).
+ *
+ * Persistence : Stash plugin config, written through PluginApi's Apollo client
+ *               (raw fetch fallback). No csLib dependency.
+ * Assets      : resolved against Stash's <base href>, so reverse-proxy path
+ *               prefixes work.
+ * Debug logs  : localStorage["theme-switcher-debug"] = "1", then reload.
+ */
+(() => {
+  "use strict";
 
-  const PLUGIN_ID = "theme-switcher";
+  // ===========================================================================
+  // UTILITIES
+  // ===========================================================================
+
+  // The plugin id is the yml filename (Switcher-Rewrite.yml). Stash serves plugin
+  // scripts from /plugin/<id>/..., so read it from our own URL; the fallback is
+  // the id this plugin ships with.
+  const PLUGIN_ID =
+    document.currentScript?.src?.match(/\/plugin\/([^/]+)\//)?.[1] ??
+    "Switcher-dev";
+  const ASSETS = `/plugin/${PLUGIN_ID}/assets`;
+  const TAG = "[Switcher]";
+  const DEBUG = (() => {
+    try {
+      return localStorage.getItem("theme-switcher-debug") === "1";
+    } catch {
+      return false;
+    }
+  })();
+  const log = (...a) => DEBUG && console.debug(TAG, ...a);
+  const warn = (...a) => console.warn(TAG, ...a);
+  const fail = (...a) => console.error(TAG, ...a);
+
+  const VAR_REF = /^var\(\s*(--[^,\s)]+)/;
+  const parentVar = (value) =>
+    (typeof value === "string" ? value.match(VAR_REF)?.[1] : undefined) ?? null;
+
+  const baseHref = () =>
+    (document.querySelector("base")?.getAttribute("href") ?? "/").replace(
+      /\/+$/,
+      "",
+    );
+  const assetURL = (path) =>
+    path.startsWith("/") && !path.startsWith("//") ? baseHref() + path : path;
+
+  const esc = (v) => String(v).replace(/["\\]/g, "\\$&");
+  const colorInput = (name) =>
+    document.querySelector(
+      `.theme-switcher__color-input[data-var-name="${esc(name)}"]`,
+    );
+  const snippetEl = (name) =>
+    document.querySelector(
+      `.theme-switcher__snippet[data-snippet-id="${esc(name)}"]`,
+    );
+
+  // Collapse bursts of calls into one per animation frame; latest args per key win.
+  const perFrame = (fn) => {
+    const latest = new Map();
+    let raf = 0;
+    return (key, ...args) => {
+      latest.set(key, args);
+      raf ||= requestAnimationFrame(() => {
+        raf = 0;
+        const batch = [...latest];
+        latest.clear();
+        for (const [k, a] of batch) fn(k, ...a);
+      });
+    };
+  };
+
+  const inject = (tag, attrs) =>
+    new Promise((resolve, reject) => {
+      const el = document.createElement(tag);
+      Object.assign(el, attrs);
+      el.onload = resolve;
+      el.onerror = () =>
+        reject(new Error(`failed to load ${attrs.href ?? attrs.src}`));
+      document.head.append(el);
+    });
+
+  // Safe handle on the UI file. Never await this object.
+  const ui = new Proxy(
+    {},
+    {
+      get: (_, method) =>
+        method === "then"
+          ? undefined
+          : (...args) => {
+              try {
+                return window.UIManager?.[method]?.(...args);
+              } catch (e) {
+                fail(`UIManager.${String(method)} threw`, e);
+              }
+            },
+    },
+  );
+
+  // ===========================================================================
+  // CONFIGURATION
+  // ===========================================================================
+
+  const stars = (prefix, label) =>
+    Array.from({ length: 10 }, (_, i) => ({
+      name: `${prefix}-${(i + 1) * 2}`,
+      label: label((i + 1) / 2),
+    }));
 
   const CONFIG = {
     maxFavorites: 4,
+    saveDelay: 500,
+    // Re-injects our live config into Stash's own configurePlugin calls.
+    // Should be redundant now that saves patch Apollo's cache; see StorageManager.
+    legacyOverwriteGuard: false,
+    // Served by Stash from the plugin's `assets:` map (see the yml). The old
+    // layout was /custom/assets/themes/, /custom/assets/snippets/, /custom/coloris/.
     dirs: {
-      themes: "/custom/assets/themes/",
-      coloris: "/custom/coloris/",
-      snippets: "/custom/assets/snippets/",
+      themes: `${ASSETS}/themes/`,
+      coloris: `${ASSETS}/coloris/`,
+      snippets: `${ASSETS}/snippets/`,
     },
     files: {
-      colorisCss: "/custom/coloris/coloris.min.css",
-      colorisJs: "/custom/coloris/coloris.min.js",
-      snippetsJson: "/custom/assets/snippets/snippets.json",
-      themesJson: "/custom/assets/themes/themes.json",
+      colorisCss: `${ASSETS}/coloris/coloris.min.css`,
+      colorisJs: `${ASSETS}/coloris/coloris.min.js`,
+      snippetsJson: `${ASSETS}/snippets/snippets.json`,
+      themesJson: `${ASSETS}/themes/themes.json`,
     },
     editableVars: [
-      { name: "--body", label: "Page Background" },
-      { name: "--card", label: "Card Background" },
-      { name: "--nav", label: "Navbar" },
-      { name: "--nav-grey", label: "Navbar Grey" },
-      { name: "--nav-grey-dark", label: "Navbar Grey (Dark)" },
-      { name: "--tags", label: "Tags/Text Grey" },
-      { name: "--accent", label: "Accent" },
-      { name: "--accent-transparent", label: "Accent Transparent" },
-      { name: "--card-hover", label: "Card Hover" },
-      { name: "--red", label: "Error Red" },
-      { name: "--bright-red", label: "Bright Red" },
-      { name: "--card-outline", label: "Card Outline" },
+      { name: "--c-bg", label: "Page Background" },
+      { name: "--c-card", label: "Card Background" },
+      { name: "--c-surface-1", label: "Navbar" },
+      { name: "--c-surface-2", label: "Navbar Grey (Dark)" },
+      { name: "--c-surface-3", label: "Navbar Grey" },
+      { name: "--c-tag-chips", label: "Tags/Text Grey" },
+      { name: "--c-primary", label: "Accent" },
+      { name: "--c-primary-light", label: "Accent Light" },
+      { name: "--media-card-hover", label: "Card Hover" },
+      { name: "--media-card-border", label: "Card Border" },
+      { name: "--media-card-border-hover", label: "Card Border Hover" },
+      { name: "--c-danger", label: "Error" },
+      { name: "--c-danger-light", label: "Error Light" },
+      { name: "--c-success", label: "Success" },
+      { name: "--c-success-light", label: "Success Light" },
+      { name: "--c-info", label: "Info" },
     ],
     globalVarGroups: [
       {
@@ -38,54 +155,21 @@
         label: "Rating Colors",
         resetLabel: "Reset Rating Colors",
         scope: "global",
-        vars: [
-          { name: "--rating-color-2", label: "★ 0.5" },
-          { name: "--rating-color-4", label: "★ 1" },
-          { name: "--rating-color-6", label: "★ 1.5" },
-          { name: "--rating-color-8", label: "★ 2" },
-          { name: "--rating-color-10", label: "★ 2.5" },
-          { name: "--rating-color-12", label: "★ 3" },
-          { name: "--rating-color-14", label: "★ 3.5" },
-          { name: "--rating-color-16", label: "★ 4" },
-          { name: "--rating-color-18", label: "★ 4.5" },
-          { name: "--rating-color-20", label: "★ 5" },
-        ],
+        vars: stars("--rating-color", (n) => `★ ${n}`),
       },
       {
         id: "ratingtext",
         label: "Rating Text",
         resetLabel: "Reset Rating Text",
         scope: "global",
-        vars: [
-          { name: "--rating-text-color-2", label: "0.5" },
-          { name: "--rating-text-color-4", label: "1" },
-          { name: "--rating-text-color-6", label: "1.5" },
-          { name: "--rating-text-color-8", label: "2" },
-          { name: "--rating-text-color-10", label: "2.5" },
-          { name: "--rating-text-color-12", label: "3" },
-          { name: "--rating-text-color-14", label: "3.5" },
-          { name: "--rating-text-color-16", label: "4" },
-          { name: "--rating-text-color-18", label: "4.5" },
-          { name: "--rating-text-color-20", label: "5" },
-        ],
+        vars: stars("--rating-text-color", String),
       },
       {
         id: "ratingsolidbg",
         label: "Rating Solid BG Text",
         resetLabel: "Reset Rating Solid BG Text",
         scope: "global",
-        vars: [
-          { name: "--rating-solidbg-color-2", label: "0.5" },
-          { name: "--rating-solidbg-color-4", label: "1" },
-          { name: "--rating-solidbg-color-6", label: "1.5" },
-          { name: "--rating-solidbg-color-8", label: "2" },
-          { name: "--rating-solidbg-color-10", label: "2.5" },
-          { name: "--rating-solidbg-color-12", label: "3" },
-          { name: "--rating-solidbg-color-14", label: "3.5" },
-          { name: "--rating-solidbg-color-16", label: "4" },
-          { name: "--rating-solidbg-color-18", label: "4.5" },
-          { name: "--rating-solidbg-color-20", label: "5" },
-        ],
+        vars: stars("--rating-solidbg-color", String),
       },
       {
         id: "button",
@@ -93,13 +177,12 @@
         resetLabel: "Reset Button Colors",
         scope: "scheme",
         vars: [
-          { name: "--btn-bg", label: "Button Background" },
-          { name: "--btn-border", label: "Button Border" },
-          { name: "--btn-text", label: "Button Text" },
-          { name: "--btn-hover-bg", label: "Button Hover Background" },
-          { name: "--btn-hover-border", label: "Button Hover Border" },
-          { name: "--btn-hover-text", label: "Button Hover Text" },
-          { name: "--btn-shadow", label: "Button Shadow" },
+          { name: "--btn-primary-bg", label: "Button Background" },
+          { name: "--btn-primary-fg", label: "Button Text" },
+          { name: "--btn-primary-hover-bg", label: "Button Hover Background" },
+          { name: "--btn-primary-hover-fg", label: "Button Hover Text" },
+          { name: "--btn-primary-hover-border", label: "Button Hover Border" },
+          { name: "--btn-primary-focus-fg", label: "Button Focus Text" },
         ],
       },
       {
@@ -108,13 +191,12 @@
         resetLabel: "Reset Secondary Button Colors",
         scope: "scheme",
         vars: [
-          { name: "--sbtn-bg", label: "Button Background" },
-          { name: "--sbtn-border", label: "Button Border" },
-          { name: "--sbtn-text", label: "Button Text" },
-          { name: "--sbtn-hover-bg", label: "Button Hover Background" },
-          { name: "--sbtn-hover-border", label: "Button Hover Border" },
-          { name: "--sbtn-hover-text", label: "Button Hover Text" },
-          { name: "--sbtn-shadow", label: "Button Shadow" },
+          { name: "--btn-secondary-bg", label: "Button Background" },
+          { name: "--btn-secondary-fg", label: "Button Text" },
+          { name: "--btn-secondary-hover-bg", label: "Button Hover Background", },
+          { name: "--btn-secondary-hover-fg", label: "Button Hover Text" },
+          { name: "--btn-secondary-hover-border", label: "Button Hover Border", },
+          { name: "--btn-secondary-focus-fg", label: "Button Focus Text" },
         ],
       },
       {
@@ -123,10 +205,11 @@
         resetLabel: "Reset Text Colors",
         scope: "scheme",
         vars: [
-          { name: "--color-body", label: "Color Body" },
-          { name: "--color-nav", label: "Color Nav" },
-          { name: "--color-title", label: "Color Title" },
-          { name: "--color-description", label: "Color Description" },
+          { name: "--c-text-body", label: "Body" },
+          { name: "--c-text-title", label: "Title" },
+          { name: "--c-text-muted", label: "Muted" },
+          { name: "--c-text-nav", label: "Nav" },
+          { name: "--c-text-minimal", label: "Minimal" },
         ],
       },
       {
@@ -142,1619 +225,1235 @@
     ],
   };
 
-  // =========================================================================
-  // STORAGE ABSTRACTION LAYER
-  // =========================================================================
+  // Derived once; CONFIG's var lists are static.
+  const GLOBAL_VARS = CONFIG.globalVarGroups
+    .filter((g) => g.scope === "global")
+    .flatMap((g) => g.vars);
+  const SCHEME_GROUP_VARS = CONFIG.globalVarGroups
+    .filter((g) => g.scope === "scheme")
+    .flatMap((g) => g.vars);
+  const SCHEME_VARS = [...CONFIG.editableVars, ...SCHEME_GROUP_VARS];
+  const GLOBAL_NAMES = new Set(GLOBAL_VARS.map((v) => v.name));
+
+  // ===========================================================================
+  // STASH BRIDGE (PluginApi)
+  // ===========================================================================
+
+  const Q_READ = `query ThemeSwitcherConfig { configuration { plugins } }`;
+  const Q_WRITE = `mutation ThemeSwitcherSave($plugin_id: ID!, $input: Map!) {
+    configurePlugin(plugin_id: $plugin_id, input: $input)
+  }`;
+
+  const Stash = {
+    docs: new Map(),
+
+    client() {
+      return window.PluginApi?.utils?.StashService?.getClient?.() ?? null;
+    },
+
+    // Apollo client when PluginApi exposes one, plain fetch otherwise.
+    // no-cache so a partial `configuration` result never clobbers Stash's own cache.
+    async request(query, variables = {}) {
+      const client = this.client();
+      const gql = window.PluginApi?.libraries?.Apollo?.gql;
+      if (client && gql) {
+        let doc = this.docs.get(query);
+        if (!doc) this.docs.set(query, (doc = gql(query)));
+        const { data } = /^\s*mutation\b/.test(query)
+          ? await client.mutate({
+              mutation: doc,
+              variables,
+              fetchPolicy: "no-cache",
+            })
+          : await client.query({
+              query: doc,
+              variables,
+              fetchPolicy: "no-cache",
+            });
+        return data;
+      }
+      const res = await fetch(assetURL("/graphql"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, variables }),
+      });
+      const json = await res.json();
+      if (json.errors?.length) throw new Error(json.errors[0].message);
+      return json.data;
+    },
+
+    // Keep Apollo's cached `configuration.plugins[id]` in step with what we saved.
+    // Stash's plugin settings panel builds its configurePlugin input from that
+    // cache, so a stale entry there is what used to wipe our keys.
+    patchPluginCache(cfg) {
+      try {
+        this.client()?.cache.modify({
+          fields: {
+            configuration(existing) {
+              if (
+                !existing ||
+                typeof existing !== "object" ||
+                !("plugins" in existing)
+              ) {
+                return existing;
+              }
+              return {
+                ...existing,
+                plugins: { ...existing.plugins, [PLUGIN_ID]: cfg },
+              };
+            },
+          },
+        });
+      } catch (e) {
+        log("cache patch skipped", e);
+      }
+    },
+  };
+
+  // ===========================================================================
+  // STORAGE
+  // ===========================================================================
 
   class StorageManager {
-    constructor() {
-      this.config = null;
-      this.pendingSave = null;
-      this.saveDelay = 500;
-    }
+    config = null;
+    saveDelay = CONFIG.saveDelay;
+    #timer = 0;
+    #dirty = false;
+    #quiet = 0;
+    #queue = Promise.resolve();
+    #init = null;
 
-    async initialize() {
-      if (window.csLib) {
+    initialize() {
+      return (this.#init ??= (async () => {
         try {
-          this.config = await csLib.getConfiguration(PLUGIN_ID, {});
-          console.log("[Switcher] Loaded config from GraphQL:", this.config);
+          const data = await Stash.request(Q_READ);
+          const loaded = data?.configuration?.plugins?.[PLUGIN_ID] ?? {};
+          this.config = { ...loaded, ...(this.config ?? {}) };
+          log("config loaded:", Object.keys(this.config).length, "keys");
           return true;
-        } catch (err) {
-          console.error("[Switcher] Failed to load GraphQL config:", err);
-          this.config = {};
+        } catch (e) {
+          fail("failed to load config", e);
+          this.config ??= {};
+          return false;
         }
-      } else {
-        this.config = {};
-      }
-      return false;
+      })());
     }
 
-    async get(key) {
-      return this.config[key] || null;
+    get(key) {
+      return this.config?.[key] || null;
     }
 
-    async set(key, value) {
-      this.config[key] = value;
-      this.scheduleSave();
+    set(key, value) {
+      const cfg = (this.config ??= {});
+      if (key in cfg && cfg[key] === value && typeof value !== "object") return;
+      cfg[key] = value;
+      this.#touch();
     }
 
-    async remove(key) {
+    remove(key) {
+      if (!this.config || !(key in this.config)) return;
       delete this.config[key];
-      this.scheduleSave();
+      this.#touch();
     }
 
-    async batchSet(updates) {
-      Object.assign(this.config, updates);
-      this.scheduleSave();
+    batchSet(updates) {
+      Object.assign((this.config ??= {}), updates);
+      this.#touch();
     }
 
-    async batchRemove(keys) {
-      keys.forEach((key) => delete this.config[key]);
-      this.scheduleSave();
-    }
-
-    scheduleSave() {
-      if (this.pendingSave) {
-        clearTimeout(this.pendingSave);
-      }
-
-      this.pendingSave = setTimeout(async () => {
-        try {
-          await csLib.setConfiguration(PLUGIN_ID, this.config);
-          console.log("[Switcher] Config saved to GraphQL");
-        } catch (err) {
-          console.error("[Switcher] Failed to save config:", err);
-        }
-        this.pendingSave = null;
-      }, this.saveDelay);
-    }
-
-    async forceSave() {
-      if (this.pendingSave) {
-        clearTimeout(this.pendingSave);
-        this.pendingSave = null;
-      }
-
-      if (this.config !== null) {
-        try {
-          await csLib.setConfiguration(PLUGIN_ID, this.config);
-          console.log("[Switcher] Config force-saved to GraphQL");
-        } catch (err) {
-          console.error("[Switcher] Failed to force-save config:", err);
+    batchRemove(keys) {
+      let removed = 0;
+      for (const key of keys) {
+        if (this.config && key in this.config) {
+          delete this.config[key];
+          removed++;
         }
       }
+      if (removed) this.#touch();
     }
 
-    async getKeysMatching(pattern) {
-      return Object.keys(this.config).filter((key) => key.includes(pattern));
+    getKeysMatching(pattern) {
+      return Object.keys(this.config ?? {}).filter((k) => k.includes(pattern));
+    }
+
+    // Mutate the in-memory config without scheduling a save. Used when applying
+    // changes received from another tab (that tab is the one that persists).
+    silent(fn) {
+      this.#quiet++;
+      try {
+        return fn();
+      } finally {
+        this.#quiet--;
+      }
+    }
+
+    #touch() {
+      if (this.#quiet) return;
+      this.#dirty = true;
+      clearTimeout(this.#timer);
+      this.#timer = setTimeout(() => this.flush(), this.saveDelay);
+    }
+
+    // Saves are serialised so they can never land out of order.
+    flush() {
+      clearTimeout(this.#timer);
+      this.#timer = 0;
+      if (!this.#dirty || !this.config) return this.#queue;
+      this.#dirty = false;
+      const snapshot = { ...this.config };
+      return (this.#queue = this.#queue.then(async () => {
+        try {
+          await Stash.request(Q_WRITE, {
+            plugin_id: PLUGIN_ID,
+            input: snapshot,
+          });
+          Stash.patchPluginCache(snapshot);
+          log("config saved");
+        } catch (e) {
+          this.#dirty = true; // retried on the next change
+          fail("failed to save config", e);
+        }
+      }));
+    }
+
+    forceSave() {
+      return this.flush();
+    }
+
+    // Debounced saves would be lost on tab close; keepalive fetch survives unload.
+    installExitFlush() {
+      const send = () => {
+        if (!this.#dirty || !this.config) return;
+        this.#dirty = false;
+        clearTimeout(this.#timer);
+        try {
+          fetch(assetURL("/graphql"), {
+            method: "POST",
+            keepalive: true,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              query: Q_WRITE,
+              variables: { plugin_id: PLUGIN_ID, input: this.config },
+            }),
+          }).catch(() => {});
+        } catch {
+          /* best effort */
+        }
+      };
+      addEventListener("pagehide", send);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") send();
+      });
+    }
+
+    // Fallback for Stash's own configurePlugin calls (replace-whole-map semantics).
+    installOverwriteGuard() {
+      if (!CONFIG.legacyOverwriteGuard || window.__themeSwitcherFetchGuard)
+        return;
+      window.__themeSwitcherFetchGuard = true;
+      const original = window.fetch;
+      window.fetch = (resource, init) => {
+        try {
+          const url =
+            typeof resource === "string"
+              ? resource
+              : resource instanceof URL
+                ? resource.href
+                : "";
+          if (
+            this.config &&
+            url.endsWith("/graphql") &&
+            typeof init?.body === "string" &&
+            init.body.includes("configurePlugin")
+          ) {
+            const body = JSON.parse(init.body);
+            const vars = body.variables;
+            if (
+              (vars?.plugin_id ?? vars?.pluginId) === PLUGIN_ID &&
+              vars.input
+            ) {
+              init = {
+                ...init,
+                body: JSON.stringify({
+                  ...body,
+                  variables: {
+                    ...vars,
+                    input: { ...vars.input, ...this.config },
+                  },
+                }),
+              };
+            }
+          }
+        } catch {
+          /* pass through untouched */
+        }
+        return original.call(window, resource, init);
+      };
     }
   }
 
   const storage = new StorageManager();
 
-  // Intercept Stash's config overwrites and merge our live state in
-  const _originalFetch = window.fetch;
-  window.fetch = async function (...args) {
-    let [resource, config] = args;
+  // ===========================================================================
+  // STATE
+  // ===========================================================================
 
-    if (
-      typeof resource === "string" &&
-      resource.endsWith("/graphql") &&
-      config?.body
-    ) {
-      try {
-        const body = JSON.parse(config.body);
-        const isConfigurePlugin =
-          body?.query?.includes("configurePlugin") ||
-          body?.operationName === "ConfigurePlugin";
-        const targetId =
-          body?.variables?.pluginId || body?.variables?.plugin_id;
-
-        if (
-          isConfigurePlugin &&
-          targetId === PLUGIN_ID &&
-          storage.config !== null
-        ) {
-          console.log(
-            "[Switcher] Intercepting configurePlugin - merging live config",
-          );
-
-          // Merge: incoming input wins for its keys, but we inject any keys
-          // that Stash's snapshot is missing
-          const merged = {
-            ...body.variables.input, // Stash's stale snapshot
-            ...storage.config, // our live in-memory truth
-          };
-
-          const newBody = {
-            ...body,
-            variables: {
-              ...body.variables,
-              input: merged,
-            },
-          };
-
-          config = { ...config, body: JSON.stringify(newBody) };
-          console.log("[Switcher] Merged config keys:", Object.keys(merged));
-        }
-      } catch (e) {
-        // JSON parse failed or something unexpected - let it pass through unchanged
-      }
-    }
-
-    return _originalFetch.call(this, resource, config);
+  const KEYS = {
+    cssVar: (t, s, v) => `cssvar-${t}-${s}-${v}`,
+    snippetEnabled: (t, s, n) => `snippet-enabled-${t}-${s}-${n}`,
+    snippetScopes: (t, s, n) => `snippet-scopes-${t}-${s}-${n}`,
+    snippetGlobal: (t, s, n) => `snippet-global-${t}-${s}-${n}`,
+    snippetVar: (t, s, n, v) => `snippet-var-${t}-${s}-${n}-${v}`,
+    theme: () => "theme-switcher-active",
+    colorScheme: () => "theme-switcher-color-scheme",
+    linkedMode: (t, s) => `linked-mode-${t}-${s}`,
   };
 
-  // =========================================================================
-  // CROSS-TAB SYNC VIA BROADCAST CHANNEL
-  // =========================================================================
-
-  class CrossTabSync {
-    constructor() {
-      this.channel = null;
-      this.enabled = false;
-    }
-
-    initialize() {
-      if (typeof BroadcastChannel === "undefined") {
-        console.log(
-          "[Switcher] BroadcastChannel not supported, cross-tab sync disabled",
-        );
-        return;
-      }
-
-      try {
-        this.channel = new BroadcastChannel("theme-switcher-sync");
-        this.enabled = true;
-
-        this.channel.addEventListener("message", (event) => {
-          this.handleMessage(event.data);
-        });
-
-        console.log("[Switcher] Cross-tab sync enabled");
-      } catch (err) {
-        console.error("[Switcher] Failed to initialize BroadcastChannel:", err);
-      }
-    }
-
-    broadcast(type, data) {
-      if (!this.enabled || !this.channel) return;
-
-      this.channel.postMessage({ type, data });
-    }
-
-    async handleMessage(message) {
-      const { type, data } = message;
-
-      switch (type) {
-        case "theme-change":
-          // Only apply if this is a newer theme change than what we have locally
-          if (data.sequence && data.sequence <= state.themeSequence) {
-            console.log(
-              `[Switcher] Ignoring stale theme sync [seq: ${data.sequence}], current [seq: ${state.themeSequence}]`,
-            );
-            return;
-          }
-
-          // Update our sequence to match
-          if (data.sequence) {
-            state.themeSequence = data.sequence;
-          }
-
-          if (data.theme === "no-theme") {
-            console.log("[Switcher] Syncing no-theme from other tab:", data);
-            ThemeManager.applyNoTheme(true); // fromSync = true
-          } else if (
-            state.currentTheme !== data.theme ||
-            state.currentScheme !== data.scheme
-          ) {
-            console.log("[Switcher] Syncing theme from other tab:", data);
-            ThemeManager.apply(data.theme, data.scheme, true); // fromSync = true
-          }
-          break;
-
-        case "color-var-change":
-          console.log("[Switcher] Syncing color var from other tab:", data);
-
-          if (data.scope === "global") {
-            await state.setGlobalVar(data.varName, data.value);
-          } else {
-            await state.setThemeVar(data.varName, data.value);
-          }
-
-          CSSVariableManager.setVar(data.varName, data.value);
-
-          const colorChangeInput = document.querySelector(
-            `.theme-switcher__color-input[data-var-name='${data.varName}']`,
-          );
-          if (colorChangeInput) {
-            ColorisManager.updateInput(colorChangeInput, data.value);
-            ColorisManager.markModified(colorChangeInput, true);
-          }
-
-          if (data.scope !== "global") {
-            CSSVariableManager.updateDependentGlobalVars(
-              data.varName,
-              data.value,
-            );
-            CSSVariableManager.updateDependentSchemeVars(
-              data.varName,
-              data.value,
-            );
-          }
-
-          if (window.UIManager) {
-            UIManager.refreshAllPinStates();
-          }
-          break;
-
-        case "color-var-reset":
-          console.log(
-            "[Switcher] Syncing color var reset from other tab:",
-            data,
-          );
-
-          if (data.scope === "global") {
-            await state.removeGlobalVar(data.varName);
-            CSSVariableManager.removeVar(data.varName);
-
-            const { value: globalResetValue, isModified: globalResetModified } =
-              CSSVariableManager.resolveDerivedGlobalVar(data.varName);
-            if (globalResetValue) {
-              CSSVariableManager.setVar(data.varName, globalResetValue);
-            }
-            const globalResetInput = document.querySelector(
-              `.theme-switcher__color-input[data-var-name='${data.varName}']`,
-            );
-            if (globalResetInput) {
-              ColorisManager.resetInput(
-                globalResetInput,
-                globalResetValue || "",
-              );
-              ColorisManager.markModified(
-                globalResetInput,
-                globalResetModified,
-              );
-            }
-          } else {
-            await state.removeThemeVar(data.varName);
-
-            const schemeResetVal = CSSVariableManager.resolveValue(
-              data.varName,
-            );
-            if (schemeResetVal) {
-              CSSVariableManager.setVar(data.varName, schemeResetVal);
-            }
-
-            const schemeResetInput = document.querySelector(
-              `.theme-switcher__color-input[data-var-name='${data.varName}']`,
-            );
-            if (schemeResetInput) {
-              ColorisManager.resetInput(schemeResetInput, schemeResetVal || "");
-              const { isModified } = CSSVariableManager.resolveDerivedSchemeVar(
-                data.varName,
-              );
-              ColorisManager.markModified(schemeResetInput, isModified);
-            }
-
-            CSSVariableManager.updateDependentGlobalVars(
-              data.varName,
-              schemeResetVal,
-              true,
-            );
-            CSSVariableManager.updateDependentSchemeVars(
-              data.varName,
-              schemeResetVal,
-              true,
-            );
-          }
-
-          if (window.UIManager) {
-            UIManager.updatePinState(data.varName);
-          }
-          break;
-
-        case "group-reset": {
-          console.log(
-            "[Switcher] Syncing group reset from other tab:",
-            data.groupId,
-          );
-          const group = CONFIG.globalVarGroups.find(
-            (g) => g.id === data.groupId,
-          );
-          if (!group) break;
-
-          if (group.scope === "global") {
-            const keysToRemove = group.vars.map((v) =>
-              state.getKey("cssVar", state.currentTheme, "_global", v.name),
-            );
-            await storage.batchRemove(keysToRemove);
-
-            for (const v of group.vars) {
-              CSSVariableManager.removeVar(v.name);
-              const { value, isModified } =
-                CSSVariableManager.resolveDerivedGlobalVar(v.name);
-              if (value) CSSVariableManager.setVar(v.name, value);
-
-              const input = document.querySelector(
-                `.theme-switcher__color-input[data-var-name='${v.name}']`,
-              );
-              if (input) {
-                ColorisManager.resetInput(input, value || "");
-                ColorisManager.markModified(input, isModified);
-              }
-            }
-          } else {
-            const keysToRemove = group.vars.map((v) =>
-              state.getKey(
-                "cssVar",
-                state.currentTheme,
-                state.currentScheme,
-                v.name,
-              ),
-            );
-            await storage.batchRemove(keysToRemove);
-
-            for (const v of group.vars) {
-              const appliedValue = CSSVariableManager.resolveValue(v.name);
-              if (appliedValue) CSSVariableManager.setVar(v.name, appliedValue);
-
-              const input = document.querySelector(
-                `.theme-switcher__color-input[data-var-name='${v.name}']`,
-              );
-              if (input) {
-                ColorisManager.resetInput(input, appliedValue || "");
-                const { isModified } =
-                  CSSVariableManager.resolveDerivedSchemeVar(v.name);
-                ColorisManager.markModified(input, isModified);
-              }
-
-              if (appliedValue) {
-                CSSVariableManager.updateDependentGlobalVars(
-                  v.name,
-                  appliedValue,
-                  true,
-                );
-                CSSVariableManager.updateDependentSchemeVars(
-                  v.name,
-                  appliedValue,
-                  true,
-                );
-              }
-            }
-          }
-
-          if (window.UIManager) UIManager.refreshAllPinStates();
-          break;
-        }
-
-        case "all-colors-reset":
-          console.log("[Switcher] Syncing all colors reset from other tab");
-
-          const allResetKeys = CONFIG.editableVars.map((v) =>
-            state.getKey(
-              "cssVar",
-              state.currentTheme,
-              state.currentScheme,
-              v.name,
-            ),
-          );
-          await storage.batchRemove(allResetKeys);
-
-          for (const v of CONFIG.editableVars) {
-            const appliedValue = CSSVariableManager.resolveValue(v.name);
-
-            if (appliedValue) {
-              CSSVariableManager.setVar(v.name, appliedValue);
-            }
-
-            const allResetInput = document.querySelector(
-              `.theme-switcher__color-input[data-var-name='${v.name}']`,
-            );
-            if (allResetInput) {
-              ColorisManager.resetInput(allResetInput, appliedValue || "");
-              ColorisManager.markModified(allResetInput, false);
-            }
-
-            if (appliedValue) {
-              CSSVariableManager.updateDependentGlobalVars(
-                v.name,
-                appliedValue,
-                true,
-              );
-              CSSVariableManager.updateDependentSchemeVars(
-                v.name,
-                appliedValue,
-                true,
-              );
-            }
-          }
-
-          if (window.UIManager) {
-            UIManager.refreshAllPinStates();
-            requestAnimationFrame(() => UIManager.applyDropdownStyles());
-          }
-          break;
-
-        case "swatch-pin-change":
-          console.log("[Switcher] Syncing swatch pins from other tab:", data);
-
-          // Update local storage cache so isColorPinned() reads correctly
-          storage.config["coloris-swatches"] = data.swatches;
-
-          // Update the Coloris picker
-          ColorisManager.updateSwatches();
-
-          // Refresh pin button states on all visible color rows
-          if (window.UIManager) {
-            UIManager.refreshAllPinStates();
-          }
-          break;
-
-        case "snippet-pin-change":
-          console.log("[Switcher] Syncing snippet pin from other tab:", data);
-
-          // Update storage cache to match
-          if (data.pinned) {
-            storage.config[`pinned-snippet-${data.snippetName}`] = true;
-          } else {
-            delete storage.config[`pinned-snippet-${data.snippetName}`];
-          }
-
-          // Rebuild the full snippet UI so pin positions update correctly
-          if (window.UIManager) {
-            UIManager.buildSnippetUI();
-          }
-          break;
-
-        case "favorite-applied": {
-          console.log(
-            "[Switcher] Syncing favorite apply from other tab:",
-            data.name,
-          );
-          const fav = data.favorite;
-
-          // Apply scheme colors
-          const favUpdates = {};
-          for (const [varName, value] of Object.entries(fav.colors || {})) {
-            CSSVariableManager.setVar(varName, value);
-            const key = state.getKey(
-              "cssVar",
-              state.currentTheme,
-              state.currentScheme,
-              varName,
-            );
-            favUpdates[key] = value;
-            storage.config[key] = value;
-
-            const input = document.querySelector(
-              `.theme-switcher__color-input[data-var-name='${varName}']`,
-            );
-            if (input) {
-              ColorisManager.updateInput(input, value);
-              ColorisManager.markModified(input, true);
-            }
-
-            CSSVariableManager.updateDependentGlobalVars(varName, value);
-            CSSVariableManager.updateDependentSchemeVars(varName, value);
-          }
-
-          // Apply global colors
-          for (const [varName, value] of Object.entries(
-            fav.globalColors || {},
-          )) {
-            await state.setGlobalVar(varName, value);
-            CSSVariableManager.setVar(varName, value);
-
-            const input = document.querySelector(
-              `.theme-switcher__color-input[data-var-name='${varName}']`,
-            );
-            if (input) {
-              ColorisManager.updateInput(input, value);
-              ColorisManager.markModified(input, true);
-            }
-          }
-
-          // Apply snippets: full replacement
-          await SnippetManager.disableAll();
-
-          for (const raw of state.snippets) {
-            const snippet = SnippetManager.normalizeSnippet(raw);
-            if (!snippet) continue;
-
-            const saved = (fav.snippets || {})[snippet.name];
-            const enabled = saved ? saved.enabled : false;
-            const scopes = saved ? saved.scopes : [];
-            const vars = saved ? saved.vars || {} : {};
-
-            if (enabled) {
-              await SnippetManager.setEnabled(snippet.name, enabled);
-              await SnippetManager.setScopes(snippet.name, scopes);
-              for (const [varName, value] of Object.entries(vars)) {
-                await SnippetManager.setVar(snippet.name, varName, value);
-              }
-            }
-
-            await SnippetManager.apply(snippet, enabled, scopes);
-          }
-
-          if (window.UIManager) {
-            UIManager.refreshAllPinStates();
-            UIManager.buildSnippetUI();
-            requestAnimationFrame(() => UIManager.applyDropdownStyles());
-          }
-          break;
-        }
-
-        case "favorite-change":
-          console.log(
-            "[Switcher] Syncing favorites list from other tab:",
-            data,
-          );
-
-          // Sync storage cache
-          if (data.action === "save" && data.favorite) {
-            storage.config[`favorite-${data.name}`] = data.favorite;
-            const index = storage.config["favorites-index"] || [];
-            if (!index.includes(data.name)) {
-              index.push(data.name);
-              storage.config["favorites-index"] = index;
-            }
-          } else if (data.action === "delete") {
-            delete storage.config[`favorite-${data.name}`];
-            storage.config["favorites-index"] = (
-              storage.config["favorites-index"] || []
-            ).filter((n) => n !== data.name);
-          }
-
-          if (window.UIManager) {
-            UIManager.buildFavoritesUI();
-          }
-          break;
-
-        case "snippet-change":
-          console.log("[Switcher] Syncing snippet from other tab:", data);
-
-          if (
-            data.theme !== state.currentTheme ||
-            data.scheme !== state.currentScheme
-          ) {
-            console.log(
-              "[Switcher] Ignoring snippet change - different theme/scheme",
-            );
-            return;
-          }
-
-          const snippet = state.snippets.find(
-            (s) =>
-              s.name === data.snippetName ||
-              SnippetManager.normalizeSnippet(s)?.name === data.snippetName,
-          );
-
-          if (snippet) {
-            const normalized = SnippetManager.normalizeSnippet(snippet);
-            if (normalized) {
-              await SnippetManager.setEnabled(data.snippetName, data.enabled);
-              await SnippetManager.setScopes(data.snippetName, data.scopes);
-
-              const globalState = data.global ?? true;
-              if (data.global !== undefined) {
-                await SnippetManager.setGlobal(data.snippetName, globalState);
-              }
-
-              SnippetManager.apply(
-                normalized,
-                data.enabled,
-                data.scopes,
-                globalState,
-              );
-
-              const snippetEl = document.querySelector(
-                `.theme-switcher__snippet[data-snippet-id="${data.snippetName}"]`,
-              );
-              if (snippetEl) {
-                const toggle = snippetEl.querySelector(
-                  ".theme-switcher__toggle",
-                );
-                if (toggle) {
-                  toggle.setAttribute("data-active", data.enabled.toString());
-                }
-
-                const checkboxToggle = snippetEl.querySelector(
-                  ".theme-switcher__toggle-checkbox",
-                );
-                if (checkboxToggle) {
-                  checkboxToggle.checked = data.enabled;
-                }
-
-                // Update scope checkboxes (exclude the global checkbox)
-                const scopeCheckboxes = snippetEl.querySelectorAll(
-                  ".theme-switcher__scope-checkbox:not(.theme-switcher__scope-checkbox--global)",
-                );
-                scopeCheckboxes.forEach((cb) => {
-                  cb.checked = data.scopes.includes(cb.dataset.scope);
-                });
-
-                // Update global checkbox
-                if (data.global !== undefined) {
-                  const globalCheckbox = snippetEl.querySelector(
-                    ".theme-switcher__scope-checkbox--global",
-                  );
-                  if (globalCheckbox) globalCheckbox.checked = globalState;
-                }
-              }
-            }
-          }
-          break;
-
-        case "all-snippets-disabled":
-          console.log(
-            "[Switcher] Syncing all snippets disabled from other tab",
-          );
-
-          // Call disableAll to properly clear storage and styles
-          await SnippetManager.disableAll();
-
-          // Rebuild UI to reflect disabled state
-          if (window.UIManager) {
-            UIManager.buildSnippetUI();
-            UIManager.applyDropdownStyles();
-          }
-          break;
-
-        case "snippet-var-change":
-          console.log(
-            "[Switcher] Syncing snippet var change from other tab:",
-            data,
-          );
-          if (!state.currentTheme || !state.currentScheme) return;
-
-          // Only apply if we're on the same theme+scheme combination
-          if (
-            data.theme !== state.currentTheme ||
-            data.scheme !== state.currentScheme
-          ) {
-            console.log(
-              "[Switcher] Ignoring snippet var change - different theme/scheme",
-            );
-            return;
-          }
-
-          // Update storage
-          await SnippetManager.setVar(
-            data.snippetName,
-            data.varName,
-            data.value,
-          );
-
-          // Apply CSS variable
-          CSSVariableManager.setVar(data.varName, data.value);
-
-          // Update UI input if visible
-          const snippetContainer = document.querySelector(
-            `.theme-switcher__snippet[data-snippet-id="${data.snippetName}"]`,
-          );
-
-          if (snippetContainer) {
-            const varInput = snippetContainer.querySelector(
-              `.theme-switcher__var-input[data-var-name="${data.varName}"]`,
-            );
-            const varSelect = snippetContainer.querySelector(
-              `.theme-switcher__var-select[data-var-name="${data.varName}"]`,
-            );
-
-            if (varInput && data.meta?.type === "color") {
-              ColorisManager.updateInput(varInput, data.value);
-            } else if (varInput && data.meta) {
-              const unit = data.meta.unit || "";
-              varInput.value = data.value.replace(unit, "");
-            } else if (varSelect) {
-              varSelect.value = data.value;
-            }
-          }
-          break;
-      }
-    }
-
-    close() {
-      if (this.channel) {
-        this.channel.close();
-        this.enabled = false;
-      }
-    }
-  }
-
-  const crossTabSync = new CrossTabSync();
-
-  // =========================================================================
-  // STATE MANAGER
-  // =========================================================================
-
   class StateManager {
-    constructor() {
-      this.themes = [];
-      this.colorSchemes = {};
-      this.snippets = [];
-      this._currentTheme = null;
-      this._currentScheme = null;
-      this.dropdownOpen = false;
-      this.suppressSave = false;
-      this.saveTimeout = null;
-      this.cachedElements = new Map();
-      this.snippetUpdateTimeouts = new Map();
-
-      this.listeners = new Map();
-
-      // Sequence tracking to prevent race conditions
-      this.themeSequence = 0;
-    }
+    themes = [];
+    colorSchemes = {};
+    snippets = [];
+    scopePresets = {};
+    linked = {}; // themes.json `_linked`
+    dropdownOpen = false;
+    suppressSave = false;
+    themeSequence = 0;
+    #theme = null;
+    #scheme = null;
+    #listeners = new Map();
+    #elements = new Map();
 
     subscribe(key, callback) {
-      if (!this.listeners.has(key)) {
-        this.listeners.set(key, []);
-      }
-      this.listeners.get(key).push(callback);
+      if (!this.#listeners.has(key)) this.#listeners.set(key, new Set());
+      this.#listeners.get(key).add(callback);
+      return () => this.#listeners.get(key)?.delete(callback);
     }
 
     notify(key, value) {
-      if (this.listeners.has(key)) {
-        this.listeners.get(key).forEach((callback) => {
-          try {
-            callback(value);
-          } catch (error) {
-            console.error(`[Switcher] Error in listener for ${key}:`, error);
-          }
-        });
-      }
+      this.#listeners.get(key)?.forEach((cb) => {
+        try {
+          cb(value);
+        } catch (e) {
+          fail(`listener for ${key} threw`, e);
+        }
+      });
     }
 
     get currentTheme() {
-      return this._currentTheme;
+      return this.#theme;
     }
     set currentTheme(value) {
-      if (this._currentTheme !== value) {
-        this._currentTheme = value;
+      if (this.#theme !== value) {
+        this.#theme = value;
         this.notify("currentTheme", value);
       }
     }
 
     get currentScheme() {
-      return this._currentScheme;
+      return this.#scheme;
     }
     set currentScheme(value) {
-      if (this._currentScheme !== value) {
-        this._currentScheme = value;
+      if (this.#scheme !== value) {
+        this.#scheme = value;
         this.notify("currentScheme", value);
       }
     }
 
+    // Timestamp-based so a freshly loaded tab (counter at 0) can't be ignored
+    // by an older tab whose counter has already climbed.
+    nextSequence() {
+      return (this.themeSequence = Math.max(
+        this.themeSequence + 1,
+        Date.now(),
+      ));
+    }
+
     getKey(type, ...args) {
-      const keyMap = {
-        cssVar: (theme, scheme, varName) =>
-          `cssvar-${theme}-${scheme}-${varName}`,
-        snippetEnabled: (theme, scheme, name) =>
-          `snippet-enabled-${theme}-${scheme}-${name}`,
-        snippetScopes: (theme, scheme, name) =>
-          `snippet-scopes-${theme}-${scheme}-${name}`,
-        snippetVar: (theme, scheme, snippet, varName) =>
-          `snippet-var-${theme}-${scheme}-${snippet}-${varName}`,
-        theme: () => "theme-switcher-active",
-        colorScheme: () => "theme-switcher-color-scheme",
-      };
-      return keyMap[type]?.(...args) || "";
+      return KEYS[type]?.(...args) ?? "";
     }
 
     getElement(id, selector) {
-      if (!this.cachedElements.has(id)) {
-        this.cachedElements.set(id, document.querySelector(selector));
-      }
-      return this.cachedElements.get(id);
+      if (!this.#elements.has(id))
+        this.#elements.set(id, document.querySelector(selector));
+      return this.#elements.get(id);
     }
-
     clearElementCache() {
-      this.cachedElements.clear();
+      this.#elements.clear();
     }
 
     get(key) {
-      return storage.config[key] || null;
+      return storage.get(key);
+    }
+    set(key, value) {
+      storage.set(key, value);
+    }
+    remove(key) {
+      storage.remove(key);
     }
 
-    async set(key, value) {
-      return storage.set(key, value);
+    getThemeVar(name) {
+      return this.currentTheme && this.currentScheme
+        ? this.get(
+            this.getKey("cssVar", this.currentTheme, this.currentScheme, name),
+          )
+        : null;
+    }
+    setThemeVar(name, value) {
+      if (this.currentTheme && this.currentScheme) {
+        this.set(
+          this.getKey("cssVar", this.currentTheme, this.currentScheme, name),
+          value,
+        );
+      }
+    }
+    removeThemeVar(name) {
+      if (this.currentTheme && this.currentScheme) {
+        this.remove(
+          this.getKey("cssVar", this.currentTheme, this.currentScheme, name),
+        );
+      }
     }
 
-    async remove(key) {
-      return storage.remove(key);
+    getGlobalVar(name) {
+      return this.currentTheme
+        ? this.get(this.getKey("cssVar", this.currentTheme, "_global", name))
+        : null;
+    }
+    setGlobalVar(name, value) {
+      if (this.currentTheme) {
+        this.set(
+          this.getKey("cssVar", this.currentTheme, "_global", name),
+          value,
+        );
+      }
+    }
+    removeGlobalVar(name) {
+      if (this.currentTheme) {
+        this.remove(this.getKey("cssVar", this.currentTheme, "_global", name));
+      }
     }
 
-    getThemeVar(varName) {
-      if (!this.currentTheme || !this.currentScheme) return null;
-      return this.get(
-        this.getKey("cssVar", this.currentTheme, this.currentScheme, varName),
+    // Linked mode ("one base color drives the rest") exists for a scheme only if
+    // themes.json has a `_linked.<theme>.schemes.<scheme>` entry for it.
+    getLinkedInfo(theme = this.currentTheme, scheme = this.currentScheme) {
+      const t = this.linked?.[theme];
+      const base = t?.schemes?.[scheme];
+      if (!t || !base) return null;
+      return { bases: t.bases ?? [], vars: t.vars ?? {}, base };
+    }
+    isLinked() {
+      return (
+        hasScheme() &&
+        !!this.getLinkedInfo() &&
+        this.get(
+          this.getKey("linkedMode", this.currentTheme, this.currentScheme),
+        ) === "1"
       );
     }
-
-    async setThemeVar(varName, value) {
-      if (!this.currentTheme || !this.currentScheme) return;
-      await this.set(
-        this.getKey("cssVar", this.currentTheme, this.currentScheme, varName),
-        value,
+    setLinked(on) {
+      if (!hasScheme()) return;
+      const key = this.getKey(
+        "linkedMode",
+        this.currentTheme,
+        this.currentScheme,
       );
-    }
-
-    async removeThemeVar(varName) {
-      if (!this.currentTheme || !this.currentScheme) return;
-      await this.remove(
-        this.getKey("cssVar", this.currentTheme, this.currentScheme, varName),
-      );
-    }
-
-    getGlobalVar(varName) {
-      if (!this.currentTheme) return null;
-      return this.get(
-        this.getKey("cssVar", this.currentTheme, "_global", varName),
-      );
-    }
-
-    async setGlobalVar(varName, value) {
-      if (!this.currentTheme) return;
-      await this.set(
-        this.getKey("cssVar", this.currentTheme, "_global", varName),
-        value,
-      );
-    }
-
-    async removeGlobalVar(varName) {
-      if (!this.currentTheme) return;
-      await this.remove(
-        this.getKey("cssVar", this.currentTheme, "_global", varName),
-      );
+      if (on) this.set(key, "1");
+      else this.remove(key);
     }
 
     getAvailableSchemes() {
-      const theme = this.themes.find((t) => t.name === this.currentTheme);
-      return theme?.schemes || [];
+      return this.getTheme(this.currentTheme)?.schemes ?? [];
     }
-
     getTheme(name) {
       return this.themes.find((t) => t.name === name);
     }
   }
 
   const state = new StateManager();
+  const hasScheme = () => Boolean(state.currentTheme && state.currentScheme);
+  const hasSchemeData = () => Object.keys(state.colorSchemes).length > 0;
 
-  // =========================================================================
-  // CSS VARIABLE MANAGER
-  // =========================================================================
+  // ===========================================================================
+  // CROSS-TAB SYNC
+  // Message types and payloads are unchanged. Handlers live in REMOTE (bottom).
+  // ===========================================================================
+
+  class CrossTabSync {
+    channel = null;
+    enabled = false;
+
+    initialize() {
+      if (this.channel) return;
+      if (typeof BroadcastChannel === "undefined") {
+        log("BroadcastChannel unsupported, cross-tab sync disabled");
+        return;
+      }
+      try {
+        this.channel = new BroadcastChannel("theme-switcher-sync");
+        this.enabled = true;
+        this.channel.addEventListener("message", (e) =>
+          this.handleMessage(e.data),
+        );
+      } catch (e) {
+        fail("BroadcastChannel init failed", e);
+      }
+    }
+
+    broadcast(type, data) {
+      if (this.enabled) this.channel?.postMessage({ type, data });
+    }
+
+    async handleMessage(message) {
+      const handler = REMOTE[message?.type];
+      if (!handler) return;
+      try {
+        await handler(message.data ?? {});
+      } catch (e) {
+        fail(`sync "${message.type}" failed`, e);
+      }
+    }
+
+    close() {
+      this.channel?.close();
+      this.channel = null;
+      this.enabled = false;
+    }
+  }
+
+  const crossTabSync = new CrossTabSync();
+
+  // ===========================================================================
+  // CSS VARIABLES
+  // ===========================================================================
+
+  const rootEl = () => document.documentElement;
+
+  // Everything editable for the current theme: the static lists plus the bases
+  // of the theme's linked mode (if it has one).
+  const schemeVarList = () => [
+    ...SCHEME_VARS,
+    ...(state.getLinkedInfo()?.bases ?? []),
+  ];
+  const scopeForVar = (name) => (GLOBAL_NAMES.has(name) ? "global" : "scheme");
+
+  // Coloris only understands hex / rgb / hsl. Anything else (oklch(from …),
+  // color-mix(), named colors) is rasterised by the browser and read back.
+  const PICKER_NATIVE = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\(.*\))$/i;
+  let probeCtx = null;
+  function toPickerColor(raw) {
+    const value = (raw ?? "").trim();
+    if (!value || PICKER_NATIVE.test(value)) return value;
+    try {
+      if (!CSS.supports("color", value)) return value;
+      probeCtx ??= document
+        .createElement("canvas")
+        .getContext("2d", { willReadFrequently: true });
+      probeCtx.clearRect(0, 0, 1, 1);
+      probeCtx.fillStyle = "#000";
+      probeCtx.fillStyle = value;
+      probeCtx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = probeCtx.getImageData(0, 0, 1, 1).data;
+      const hex = (n) => n.toString(16).padStart(2, "0");
+      return `#${hex(r)}${hex(g)}${hex(b)}${a < 255 ? hex(a) : ""}`;
+    } catch {
+      return value;
+    }
+  }
 
   class CSSVariableManager {
+    static #defaults = new Map();
+    static #pristine = new Map(); // var -> computed value with no user overrides
+
     static setVar(name, value) {
-      document.documentElement.style.setProperty(name, value);
+      rootEl().style.setProperty(name, value);
     }
 
     static removeVar(name) {
-      document.documentElement.style.removeProperty(name);
+      rootEl().style.removeProperty(name);
     }
 
+    // Raw computed value. For custom properties that is the substituted token
+    // string (e.g. "oklch(from #80868c 20% c h)"), not a resolved color.
+    static computed(name) {
+      return getComputedStyle(rootEl()).getPropertyValue(name).trim();
+    }
     static getComputedVar(name) {
-      return getComputedStyle(document.documentElement)
-        .getPropertyValue(name)
-        .trim();
+      return this.computed(name);
     }
 
-    // Returns { value, isModified } for a scheme var:
-    //   - If the var's scheme default is var(--parent): returns the parent's current
-    //     live value and whether the parent is user-modified
-    //   - Otherwise: returns the scheme default value with isModified: false
-    // Used by reset paths and updateAllColorInputs so derived scheme vars correctly
-    // inherit their parent's modified state.
-    static resolveValue(varName) {
-      const saved = state.getThemeVar(varName);
-      if (saved) return saved;
-
-      if (state.currentTheme && state.currentScheme) {
-        const schemeValue =
-          state.colorSchemes[state.currentTheme]?.[state.currentScheme]?.[
-            varName
-          ];
-        if (schemeValue) {
-          const varRef = schemeValue.match(/^var\(\s*(--[^,\s)]+)/);
-          if (varRef) {
-            return this.getComputedVar(varRef[1]) || "";
-          }
-          return schemeValue;
-        }
-      }
-
-      const computed = this.getComputedVar(varName);
-      return computed || "";
+    static invalidateDefaults() {
+      this.#defaults.clear();
     }
 
-    static resolveGlobalValue(varName) {
-      if (state.currentTheme) {
-        const saved = state.getGlobalVar(varName);
-        if (saved) return saved;
+    // Defaults for the active mode. Linked mode layers the theme's shared linked
+    // vars, then this scheme's base values, over the individual defaults.
+    static schemeDefaults() {
+      if (!hasScheme()) return null;
+      const linked = state.isLinked();
+      const key = `${state.currentTheme}\0${state.currentScheme}\0${linked}`;
+      if (!this.#defaults.has(key)) {
+        const own =
+          state.colorSchemes[state.currentTheme]?.[state.currentScheme] ?? null;
+        const info = linked ? state.getLinkedInfo() : null;
+        this.#defaults.set(
+          key,
+          own && info ? { ...own, ...info.vars, ...info.base } : own,
+        );
       }
-      return this.getComputedVar(varName) || "";
+      return this.#defaults.get(key);
     }
 
-    // Resolves a global var's JSON default to a concrete hex/rgb value.
-    // If the default is a var() reference (e.g. "var(--accent)"), reads the
-    // current computed value of the referenced var — which is always a concrete
-    // hex because editableVars are set from JSON scheme data, never from var() refs.
-    static resolveVarDefault(defaultVal) {
-      if (!defaultVal) return "";
-      const varRef = defaultVal.match(/^var\(\s*(--[^,\s)]+)/);
-      if (varRef) {
-        return this.getComputedVar(varRef[1]) || "";
-      }
-      return defaultVal;
+    static defaultFor(name, scope = scopeForVar(name)) {
+      return scope === "global"
+        ? CONFIG.globalVarDefaults?.[name]
+        : this.schemeDefaults()?.[name];
     }
 
-    static updateDependentGlobalVars(
-      changedVarName,
-      newColor,
-      isReset = false,
-    ) {
-      const globalVarDefaults = CONFIG.globalVarDefaults || {};
-      const allGlobalVars = CONFIG.globalVarGroups
-        .filter((g) => g.scope === "global")
-        .flatMap((g) => g.vars);
-
-      for (const v of allGlobalVars) {
-        if (state.getGlobalVar(v.name)) continue;
-        const defaultVal = globalVarDefaults[v.name];
-        const varRef = defaultVal?.match(/^var\(\s*(--[^,\s)]+)/);
-        if (!varRef || varRef[1] !== changedVarName) continue;
-
-        this.setVar(v.name, newColor);
-
-        if (window.UIManager) {
-          const input = document.querySelector(
-            `.theme-switcher__color-input[data-var-name='${v.name}']`,
-          );
-          if (input) {
-            ColorisManager.updateInput(input, newColor);
-            ColorisManager.markModified(input, !isReset);
-            UIManager.updatePinState(v.name);
-          }
-        }
-      }
+    static #overrideFor(name, scope) {
+      return scope === "global"
+        ? state.getGlobalVar(name)
+        : state.getThemeVar(name);
     }
 
-    static updateDependentSchemeVars(
-      changedVarName,
-      newColor,
-      isReset = false,
-    ) {
-      if (!state.currentTheme || !state.currentScheme) return;
-      const schemeVars =
-        state.colorSchemes[state.currentTheme]?.[state.currentScheme] || {};
-
-      const allSchemeVars = [
-        ...CONFIG.editableVars,
-        ...CONFIG.globalVarGroups
-          .filter((g) => g.scope === "scheme")
-          .flatMap((g) => g.vars),
-      ];
-
-      for (const v of allSchemeVars) {
-        if (state.getThemeVar(v.name)) continue;
-        const schemeDefault = schemeVars[v.name];
-        if (!schemeDefault) continue;
-        const varRef = schemeDefault.match(/^var\(\s*(--[^,\s)]+)/);
-        if (!varRef || varRef[1] !== changedVarName) continue;
-
-        this.setVar(v.name, newColor);
-
-        if (window.UIManager) {
-          const input = document.querySelector(
-            `.theme-switcher__color-input[data-var-name='${v.name}']`,
-          );
-          if (input) {
-            ColorisManager.updateInput(input, newColor);
-            ColorisManager.markModified(input, !isReset);
-            UIManager.updatePinState(v.name);
-          }
-        }
-      }
+    static #managed() {
+      return new Set([
+        ...schemeVarList().map((v) => v.name),
+        ...GLOBAL_VARS.map((v) => v.name),
+        ...Object.keys(this.schemeDefaults() ?? {}),
+      ]);
     }
 
-    // Returns { value, isModified } for a global var:
-    //   - If the var derives from a parent via var() AND that parent is user-modified:
-    //     returns the parent's current live value with isModified: true
-    //   - Otherwise: resolves from JSON default with isModified: false
-    // Used by all global reset paths so they never incorrectly flatten a derived
-    // var back to its base default while its parent is still modified.
-
-    static resolveDerivedGlobalVar(varName) {
-      const defaultVal = CONFIG.globalVarDefaults?.[varName];
-      const parentRef = defaultVal?.match(/^var\(\s*(--[^,\s)]+)/);
-
-      if (parentRef) {
-        const parentName = parentRef[1];
-        const parentIsModified = !!state.getThemeVar(parentName);
-        if (parentIsModified) {
-          const parentValue = CSSVariableManager.resolveValue(parentName);
-          return { value: parentValue, isModified: true };
-        }
-      }
-
-      // No var() reference, or parent is not modified — resolve from JSON default
-      const resolved = CSSVariableManager.resolveVarDefault(defaultVal);
-      return { value: resolved, isModified: false };
-    }
-
-    static resolveDerivedSchemeVar(varName) {
-      if (!state.currentTheme || !state.currentScheme) {
-        return { value: null, isModified: false };
-      }
-
-      const schemeDefault =
-        state.colorSchemes[state.currentTheme]?.[state.currentScheme]?.[
-          varName
-        ];
-      if (!schemeDefault) return { value: null, isModified: false };
-
-      const parentRef = schemeDefault.match(/^var\(\s*(--[^,\s)]+)/);
-      if (!parentRef) return { value: schemeDefault, isModified: false };
-
-      const parentName = parentRef[1];
-      const parentIsModified = !!state.getThemeVar(parentName);
-      const parentValue = this.resolveValue(parentName);
-
-      return { value: parentValue, isModified: parentIsModified };
+    // Inline value := the user's override, else the default exactly as written
+    // (var() references stay live, so the browser keeps derived colors in step).
+    static applyVar(name, scope = scopeForVar(name)) {
+      const value =
+        this.#overrideFor(name, scope) || this.defaultFor(name, scope);
+      if (value) this.setVar(name, value);
+      else this.removeVar(name);
     }
 
     static loadAllThemeVars() {
-      const schemeGroupVarNames = new Set(
-        CONFIG.globalVarGroups
-          .filter((g) => g.scope === "scheme")
-          .flatMap((g) => g.vars.map((v) => v.name)),
-      );
+      const names = this.#managed();
 
-      if (state.currentTheme && state.currentScheme) {
-        const schemeVars =
-          state.colorSchemes[state.currentTheme]?.[state.currentScheme];
-        if (schemeVars) {
-          Object.entries(schemeVars).forEach(([varName, value]) => {
-            const isEditable =
-              CONFIG.editableVars.some((v) => v.name === varName) ||
-              schemeGroupVarNames.has(varName);
-            if (!isEditable) {
-              this.setVar(varName, value);
-            } else {
-              const resolvedValue = this.resolveValue(varName);
-              if (resolvedValue) this.setVar(varName, resolvedValue);
-            }
-          });
-        }
+      // Pass 1: defaults only, recording how each var looks untouched. This is
+      // what "modified" is measured against, however the value is derived.
+      for (const name of names) {
+        const def = this.defaultFor(name);
+        if (def) this.setVar(name, def);
+        else this.removeVar(name);
       }
+      this.#pristine = new Map([...names].map((n) => [n, this.computed(n)]));
 
-      for (const v of CONFIG.editableVars) {
-        const value = this.resolveValue(v.name);
-        if (value) this.setVar(v.name, value);
-      }
-
-      for (const group of CONFIG.globalVarGroups) {
-        if (group.scope === "global") {
-          for (const v of group.vars) {
-            this.removeVar(v.name);
-            const saved = state.getGlobalVar(v.name);
-            if (saved) {
-              this.setVar(v.name, saved);
-            } else {
-              const defaultVal = CONFIG.globalVarDefaults?.[v.name];
-              const resolved = this.resolveVarDefault(defaultVal);
-              if (resolved) this.setVar(v.name, resolved);
-            }
-          }
-        } else {
-          for (const v of group.vars) {
-            const value = this.resolveValue(v.name);
-            if (value) this.setVar(v.name, value);
-          }
-        }
+      // Pass 2: the user's overrides on top.
+      for (const name of names) {
+        const own = this.#overrideFor(name, scopeForVar(name));
+        if (own) this.setVar(name, own);
       }
     }
 
     static clearAllThemeVars() {
-      CONFIG.editableVars.forEach((v) => this.removeVar(v.name));
-      CONFIG.globalVarGroups
-        .flatMap((g) => g.vars)
-        .forEach((v) => this.removeVar(v.name));
+      for (const name of this.#managed()) this.removeVar(name);
+      this.#pristine.clear();
+    }
 
-      if (state.currentTheme && state.currentScheme) {
-        const schemeVars =
-          state.colorSchemes[state.currentTheme]?.[state.currentScheme];
-        if (schemeVars) {
-          Object.keys(schemeVars).forEach((varName) => this.removeVar(varName));
-        }
-      }
+    // Own override, or a computed value that differs from the untouched one
+    // (a parent or base changed).
+    static isModified(name, scope = scopeForVar(name)) {
+      if (this.#overrideFor(name, scope)) return true;
+      return (
+        this.#pristine.has(name) &&
+        this.computed(name) !== this.#pristine.get(name)
+      );
+    }
+
+    // Current color of a var in a form the picker accepts.
+    static resolveValue(name) {
+      return state.getThemeVar(name) || toPickerColor(this.computed(name));
+    }
+    static resolveGlobalValue(name) {
+      return (
+        (state.currentTheme && state.getGlobalVar(name)) ||
+        toPickerColor(this.computed(name))
+      );
+    }
+    static resolveDerivedSchemeVar(name) {
+      return {
+        value: this.resolveValue(name),
+        isModified: this.isModified(name, "scheme"),
+      };
+    }
+    static resolveDerivedGlobalVar(name) {
+      return {
+        value: this.resolveGlobalValue(name),
+        isModified: this.isModified(name, "global"),
+      };
     }
   }
 
-  // =========================================================================
-  // COLORIS MANAGER
-  // =========================================================================
+  // ===========================================================================
+  // COLOR OPERATIONS
+  // One implementation of set / reset, shared by local handlers, favorites and
+  // cross-tab sync. Callers decide whether to persist (wrap in storage.silent
+  // for remote changes) and whether to broadcast.
+  // ===========================================================================
+
+  function syncInput(input, name, scope) {
+    if (!input) return;
+    ColorisManager.resetInput(
+      input,
+      scope === "global"
+        ? CSSVariableManager.resolveGlobalValue(name)
+        : CSSVariableManager.resolveValue(name),
+    );
+    ColorisManager.markModified(
+      input,
+      CSSVariableManager.isModified(name, scope),
+    );
+  }
+
+  // Derived colors move when a parent or base does, so after any change every
+  // input's value / modified flag is re-read once per frame.
+  const refreshInputs = perFrame((_, except) => ui.refreshColorInputs(except));
+
+  const ColorOps = {
+    scheduleRefresh(except) {
+      refreshInputs("inputs", except);
+    },
+
+    setVar(varName, value, scope = "scheme", input = colorInput(varName)) {
+      CSSVariableManager.setVar(varName, value);
+      if (scope === "global") state.setGlobalVar(varName, value);
+      else state.setThemeVar(varName, value);
+
+      if (input) {
+        ColorisManager.updateInput(input, value);
+        ColorisManager.markModified(input, true);
+      }
+      ui.updatePinState(varName);
+      this.scheduleRefresh(input);
+    },
+
+    resetVar(varName, scope = "scheme", input = colorInput(varName)) {
+      if (scope === "global") {
+        state.removeGlobalVar(varName);
+      } else {
+        if (!hasScheme()) return;
+        state.removeThemeVar(varName);
+      }
+      CSSVariableManager.applyVar(varName, scope);
+      syncInput(input, varName, scope);
+      ui.updatePinState(varName);
+      this.scheduleRefresh(input);
+    },
+
+    resetVars(vars, scope) {
+      const keyScope = scope === "global" ? "_global" : state.currentScheme;
+      storage.batchRemove(
+        vars.map((v) =>
+          state.getKey("cssVar", state.currentTheme, keyScope, v.name),
+        ),
+      );
+      const s = scope === "global" ? "global" : "scheme";
+      for (const { name } of vars) CSSVariableManager.applyVar(name, s);
+      for (const { name } of vars) syncInput(colorInput(name), name, s);
+      this.scheduleRefresh();
+    },
+
+    resetGroup(group) {
+      this.resetVars(group.vars, group.scope);
+    },
+
+    resetAll() {
+      this.resetVars(CONFIG.editableVars, "scheme");
+    },
+
+    // Linked mode: drop per-color overrides for everything the linked block
+    // derives, so the bases drive them again.
+    relinkAll() {
+      const info = state.getLinkedInfo();
+      if (!info) return;
+      this.resetVars(
+        Object.keys(info.vars).map((name) => ({ name })),
+        "scheme",
+      );
+    },
+
+    setLinkedMode(on) {
+      if (!state.getLinkedInfo()) return false;
+      state.setLinked(on);
+      CSSVariableManager.loadAllThemeVars();
+      ui.updateAllColorInputs();
+      return true;
+    },
+  };
+
+  // ===========================================================================
+  // COLORIS
+  // ===========================================================================
 
   class ColorisManager {
-    static async loadAssets() {
-      if (window.Coloris) return;
+    static #assets = null;
 
-      return new Promise((resolve, reject) => {
-        const css = document.createElement("link");
-        css.rel = "stylesheet";
-        css.href = CONFIG.files.colorisCss;
-        css.onerror = reject;
+    // Live updates while dragging: input chrome is immediate, the page-wide
+    // CSS variable work runs at most once per frame.
+    static #live = perFrame((varName, color, input) => {
+      CSSVariableManager.setVar(varName, color);
+      ui.updatePinState(varName);
+      if (input.dataset.snippet) {
+        SnippetManager.setVar(input.dataset.snippet, varName, color);
+      } else {
+        ColorisManager.markModified(input, true);
+        ColorOps.scheduleRefresh(input);
+      }
+    });
 
-        css.onload = () => {
-          const js = document.createElement("script");
-          js.src = CONFIG.files.colorisJs;
-          js.onerror = reject;
-          js.onload = resolve;
-          document.head.appendChild(js);
-        };
-
-        document.head.appendChild(css);
-      });
+    static loadAssets() {
+      if (window.Coloris) return Promise.resolve();
+      return (this.#assets ??= Promise.all([
+        inject("link", {
+          rel: "stylesheet",
+          href: assetURL(CONFIG.files.colorisCss),
+        }),
+        inject("script", { src: assetURL(CONFIG.files.colorisJs) }),
+      ]).then(
+        () => {},
+        (e) => {
+          this.#assets = null;
+          throw e;
+        },
+      ));
     }
 
     static updateSwatches() {
       if (!window.Coloris) return;
       const swatches = SwatchPinManager.getAll();
-
-      Coloris({ swatches: swatches.length ? swatches : [] });
-
-      // When empty, Coloris won't clean up its already-rendered swatch nodes
+      Coloris({ swatches });
+      // Coloris doesn't clear already-rendered swatch nodes when the list is empty.
       if (!swatches.length) {
-        const swatchContainer = document.querySelector(".clr-swatches");
-        if (swatchContainer) swatchContainer.innerHTML = "";
+        const el = document.querySelector(".clr-swatches");
+        if (el) el.innerHTML = "";
       }
     }
 
     static updateInput(input, value) {
       if (!input) return;
-
       input.value = value;
       input.style.background = value;
-
-      if (window.Coloris?.set) {
-        Coloris.set(input, value);
-      }
-
-      // Update the clr-field wrapper and button. Both field.style.color (CSS
-      // currentColor path) and btn.style.background (inline override path) are
-      // set so the swatch updates correctly regardless of how this Coloris build
-      // controls the button's appearance.
+      window.Coloris?.set?.(input, value);
       const field = input.closest(".clr-field");
-      if (field) {
-        field.style.color = value;
-        //const btn = field.querySelector('button');
-        //if (btn) btn.style.background = value;
-      }
+      if (field) field.style.color = value;
     }
 
+    // Re-creates the Coloris wrapper so the swatch button reflects `value`.
     static resetInput(input, value = "") {
       if (!input) return;
-
       const varName = input.dataset.varName;
-
-      if (window.Coloris?.close) {
-        Coloris.close();
-      }
+      window.Coloris?.close?.();
 
       const field = input.closest(".clr-field");
       if (field) {
-        const parent = field.parentNode;
-        parent.insertBefore(input, field);
+        field.parentNode.insertBefore(input, field);
         field.remove();
       }
 
       input.style.cssText = "";
       input.value = value;
       input.dataset.varName = varName;
-
-      if (value) {
-        input.style.background = value;
-      } else {
-        input.style.background = "transparent";
-      }
+      input.style.background = value || "transparent";
 
       if (window.Coloris) {
         Coloris({ el: input });
-
-        // Wait longer for Coloris to create the wrapper and button
+        // Coloris builds its wrapper asynchronously.
         setTimeout(() => {
-          const field = input.closest(".clr-field");
-          if (field && value) {
-            // Update the wrapper's color style
-            field.style.color = value;
-
-            // Update the button's background
-            //const button = field.querySelector('button');
-            //if (button) {
-            //button.style.background = value;
-            //}
-          }
+          const f = input.closest(".clr-field");
+          if (f && value) f.style.color = value;
         }, 100);
       }
     }
 
     static markModified(input, isModified) {
-      if (!input) return;
-
-      // Find parent row using BEM class
-      const row = input.closest(".theme-switcher__color-row");
-
-      if (row) {
-        row.setAttribute("data-modified", isModified.toString());
-      }
+      input
+        ?.closest(".theme-switcher__color-row")
+        ?.setAttribute("data-modified", String(!!isModified));
     }
 
     static async initialize() {
-      await this.loadAssets();
-
-      if (window.Coloris) {
-        Coloris({
-          el: ".theme-switcher__color-input",
-          inline: false, // Ensures picker is a popup, not inline with input
-          parent: "body", // Attach picker to body element for proper positioning
-          theme: "polaroid",
-          themeMode: "dark",
-          formatToggle: true,
-          alpha: true,
-          swatches: (() => {
-            const s = SwatchPinManager.getAll();
-            return s.length ? s : false;
-          })(),
-
-          // Real-time color updates while dragging/selecting
-          onChange: (color, input) => {
-            if (!input || !input.dataset.varName) return;
-
-            const varName = input.dataset.varName;
-
-            CSSVariableManager.setVar(varName, color);
-
-            input.value = color;
-            input.style.background = color;
-
-            const field = input.closest(".clr-field");
-            if (field) field.style.color = color;
-
-            if (window.UIManager) {
-              UIManager.updatePinState(varName);
-            }
-
-            CSSVariableManager.updateDependentGlobalVars(varName, color);
-            CSSVariableManager.updateDependentSchemeVars(varName, color);
-
-            // If this input belongs to a snippet var, keep storage in sync during live drag
-            if (input.dataset.snippet) {
-              SnippetManager.setVar(input.dataset.snippet, varName, color);
-            }
-
-            // console.log(`[Switcher] Live preview: ${varName} = ${color}`);
-          },
-        });
+      try {
+        await this.loadAssets();
+      } catch (e) {
+        fail("Coloris failed to load", e);
+        return;
       }
+      const swatches = SwatchPinManager.getAll();
+      Coloris({
+        el: ".theme-switcher__color-input",
+        inline: false,
+        parent: "body",
+        theme: "polaroid",
+        themeMode: "dark",
+        formatToggle: true,
+        alpha: true,
+        swatches: swatches.length ? swatches : false,
+        onChange: (color, input) => {
+          const varName = input?.dataset?.varName;
+          if (!varName) return;
+          input.value = color;
+          input.style.background = color;
+          const field = input.closest(".clr-field");
+          if (field) field.style.color = color;
+          ColorisManager.#live(varName, color, input);
+        },
+      });
     }
 
     static initializeAll() {
       document
         .querySelectorAll(".theme-switcher__color-input")
         .forEach((input) => {
-          const value = CSSVariableManager.resolveValue(input.dataset.varName);
-          this.updateInput(input, value);
-          this.markModified(input, !!state.getThemeVar(input.dataset.varName));
+          const name = input.dataset.varName;
+          this.updateInput(input, CSSVariableManager.resolveValue(name));
+          this.markModified(input, !!state.getThemeVar(name));
         });
     }
   }
 
-  // =========================================================================
+  // ===========================================================================
   // DATA LOADER
-  // =========================================================================
+  // ===========================================================================
 
   class DataLoader {
     static async fetchJSON(url) {
       try {
-        console.log(`[Switcher] Fetching ${url}`);
-        const response = await fetch(url);
-        if (!response.ok) {
-          console.error(`[Switcher] HTTP ${response.status} for ${url}`);
-          throw new Error(`HTTP ${response.status}`);
-        }
-        const data = await response.json();
-        console.log(`[Switcher] Successfully loaded ${url}`, data);
-        return data;
-      } catch (err) {
-        console.error(`[Switcher] Failed to fetch ${url}:`, err);
+        const res = await fetch(assetURL(url));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch (e) {
+        fail(`failed to fetch ${url}`, e);
         return null;
       }
     }
 
     static async fetchAll() {
       const data = await this.fetchJSON(CONFIG.files.themesJson);
-      if (!data) {
-        console.error("[Switcher] Failed to load themes.json");
+      if (!data) return;
+
+      const { colorSchemes } = data;
+      if (!colorSchemes || typeof colorSchemes !== "object") {
+        fail("themes.json: missing or invalid colorSchemes");
+        return;
+      }
+      if (!Array.isArray(data.themes)) {
+        fail("themes.json: missing or invalid themes array");
         return;
       }
 
-      // _global section (rating color defaults etc.)
       CONFIG.globalVarDefaults = data._global || {};
 
-      // colorSchemes section
-      const colorSchemes = data.colorSchemes;
-      if (!colorSchemes || typeof colorSchemes !== "object") {
-        console.error(
-          "[Switcher] Invalid or missing colorSchemes in themes.json",
-        );
-        return;
+      // Optional `_schemeDefaults: { <themeName>: { --var: value } }` holds values shared
+      // by every scheme of a theme. Merged in here, after the scheme's own vars, so the
+      // rest of the engine (and the UI) still sees a complete per-scheme map.
+      const shared = data._schemeDefaults || {};
+      for (const [themeName, schemes] of Object.entries(colorSchemes)) {
+        const base = shared[themeName];
+        if (!base) continue;
+        for (const [schemeName, vars] of Object.entries(schemes)) {
+          const merged = { ...vars };
+          for (const [k, v] of Object.entries(base))
+            if (!(k in merged)) merged[k] = v;
+          schemes[schemeName] = merged;
+        }
       }
       state.colorSchemes = colorSchemes;
-      console.log(
-        "[Switcher] Loaded color schemes for themes:",
-        Object.keys(colorSchemes),
-      );
-
-      // themes section — scheme names are derived from colorSchemes keys,
-      // so no need to maintain a separate schemes[] array in the JSON
-      if (!data.themes || !Array.isArray(data.themes)) {
-        console.error(
-          "[Switcher] Invalid or missing themes array in themes.json",
-        );
-        return;
-      }
+      state.linked = data._linked || {};
+      CSSVariableManager.invalidateDefaults();
+      // Scheme names come from colorSchemes keys; no separate schemes[] in the JSON.
       state.themes = data.themes.map((theme) => ({
         ...theme,
         schemes: Object.keys(colorSchemes[theme.name] || {}),
       }));
-      console.log("[Switcher] Loaded themes:", state.themes);
+      log(
+        "themes:",
+        state.themes.map((t) => t.name),
+      );
     }
 
     static async fetchSnippets() {
       const data = await this.fetchJSON(CONFIG.files.snippetsJson);
       if (!data) {
-        console.warn(
-          "[Switcher] No snippets.json found (this is okay if you dont use snippets)",
-        );
+        warn("no snippets.json (fine if you don't use snippets)");
         return;
       }
-
       if (Array.isArray(data)) {
         state.snippets = data;
         state.scopePresets = {};
-      } else if (data.snippets && Array.isArray(data.snippets)) {
+      } else if (Array.isArray(data.snippets)) {
         state.snippets = data.snippets;
         state.scopePresets = data.scopePresets || {};
       } else {
-        console.warn(
-          "[Switcher] Invalid snippets.json format (this is okay if you dont use snippets)",
-        );
-        return;
+        warn("invalid snippets.json format");
       }
-
-      console.log("[Switcher] Loaded snippets:", state.snippets.length);
     }
   }
 
-  // =========================================================================
+  // ===========================================================================
   // THEME MANAGER
-  // =========================================================================
+  // ===========================================================================
+
+  const quietIf = (silent, fn) => (silent ? storage.silent(fn) : fn());
 
   class ThemeManager {
+    static #committed = null; // <link> currently providing the theme
+    static #pending = null; // { link, cancel } for an in-flight load
+    static #queued = false;
+
     static async apply(themeName, schemeName = null, fromSync = false) {
-      if (!themeName || themeName === "no-theme") {
+      if (!themeName || themeName === "no-theme")
         return this.applyNoTheme(fromSync);
-      }
 
       const theme = state.getTheme(themeName);
       if (!theme) {
-        console.error(`[Switcher] Theme not found: ${themeName}`);
+        fail(`theme not found: ${themeName}`);
         return;
       }
-
-      if (!schemeName || !theme.schemes.includes(schemeName)) {
+      if (!schemeName || !theme.schemes.includes(schemeName))
         schemeName = theme.schemes[0];
-      }
 
-      // Only increment sequence if this is a local action, not from sync
-      let sequence;
-      if (!fromSync) {
-        sequence = ++state.themeSequence;
-        console.log(
-          `[Switcher] Applying theme: ${themeName} (${schemeName}) [seq: ${sequence}]`,
-        );
-      } else {
-        console.log(
-          `[Switcher] Applying theme: ${themeName} (${schemeName}) [from sync]`,
-        );
-      }
+      const sequence = fromSync ? state.themeSequence : state.nextSequence();
+      log(
+        `apply ${themeName}/${schemeName}`,
+        fromSync ? "(sync)" : `[seq ${sequence}]`,
+      );
 
-      await state.set(state.getKey("theme"), themeName);
-      await state.set(state.getKey("colorScheme"), schemeName);
+      quietIf(fromSync, () => {
+        state.set(state.getKey("theme"), themeName);
+        state.set(state.getKey("colorScheme"), schemeName);
+      });
 
       await this.loadThemeCSS(theme.file);
 
-      // Check if a newer theme was requested while we were loading (only for local changes)
-      if (!fromSync && sequence !== state.themeSequence) {
-        console.log(
-          `[Switcher] Skipping theme application [seq: ${sequence}], newer request in progress [seq: ${state.themeSequence}]`,
-        );
-        return;
-      }
+      // A newer local request superseded this one while the CSS was loading.
+      if (!fromSync && sequence !== state.themeSequence) return;
 
       state.currentTheme = themeName;
       state.currentScheme = schemeName;
+      this.refresh();
 
-      CSSVariableManager.loadAllThemeVars();
-
-      // Clear all snippet styles from previous theme before loading new ones
-      SnippetManager.clearAllStyles();
-      SnippetManager.loadAll();
-
-      // Only broadcast if this was a local action
       if (!fromSync) {
         crossTabSync.broadcast("theme-change", {
           theme: themeName,
           scheme: schemeName,
-          sequence: sequence,
+          sequence,
         });
       }
-
-      console.log("[Switcher] Theme applied successfully");
     }
 
-    static async loadThemeCSS(filename) {
+    // Single pipeline for "theme/scheme changed": vars, then snippets.
+    static refresh() {
+      this.#queued = false;
+      if (!state.currentTheme || !hasSchemeData()) return Promise.resolve();
+      CSSVariableManager.loadAllThemeVars();
+      return SnippetManager.reload();
+    }
+
+    // Observers fire once per setter; this collapses them (and apply()'s own
+    // refresh) into a single run.
+    static scheduleRefresh() {
+      if (this.#queued) return;
+      this.#queued = true;
+      queueMicrotask(() => {
+        if (this.#queued) this.refresh();
+      });
+    }
+
+    static #overlay() {
+      const el = document.createElement("div");
+      el.style.cssText =
+        "position:fixed;inset:0;background:var(--body,#394b59);z-index:999999;" +
+        "opacity:1;transition:opacity .15s;pointer-events:none";
+      document.body.appendChild(el);
+      return el;
+    }
+
+    static loadThemeCSS(filename) {
+      const ID = "theme-switcher-css";
+      const current = () => this.#committed ?? document.getElementById(ID);
+
+      this.#pending?.cancel();
+      // Cover the page only on the first switch away from the stock look.
+      const overlay = current() ? null : this.#overlay();
+
       return new Promise((resolve) => {
-        const oldLink = document.getElementById("theme-switcher-css");
-        const isFromDefault = !oldLink; // Coming from default if no existing theme CSS
-
-        let overlay = null;
-
-        // Only add overlay when switching from default
-        if (isFromDefault) {
-          overlay = document.createElement("div");
-          overlay.style.cssText = `
-                        position: fixed;
-                        top: 0;
-                        left: 0;
-                        right: 0;
-                        bottom: 0;
-                        background: var(--body, #394b59);
-                        z-index: 999999;
-                        opacity: 1;
-                        transition: opacity 0.15s;
-                        pointer-events: none;
-                    `;
-          document.body.appendChild(overlay);
-        }
-
         const link = document.createElement("link");
         link.rel = "stylesheet";
-        link.href = `${CONFIG.dirs.themes}${filename}`;
+        link.href = assetURL(CONFIG.dirs.themes + filename);
 
-        link.onload = () => {
-          // Give the browser a moment to apply the new styles
-          requestAnimationFrame(() => {
+        let done = false;
+        let timer = 0;
+        const settle = (ok) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (this.#pending?.link === link) this.#pending = null;
+
+          if (!ok) {
+            link.remove();
+            overlay?.remove();
+            resolve();
+            return;
+          }
+          const old = current();
+          old?.removeAttribute("id");
+          link.id = ID;
+          this.#committed = link;
+          // Let the new sheet paint before dropping the old one.
+          requestAnimationFrame(() =>
             requestAnimationFrame(() => {
-              // Remove old theme CSS after new one is loaded and applied
-              if (oldLink && oldLink !== link) {
-                oldLink.remove();
-              }
-
-              // Set ID on new link
-              link.id = "theme-switcher-css";
-
-              // Fade out overlay if it exists
+              old?.remove();
               if (overlay) {
                 overlay.style.opacity = "0";
                 setTimeout(() => overlay.remove(), 150);
               }
-
               resolve();
-            });
-          });
+            }),
+          );
         };
 
+        timer = setTimeout(() => settle(false), 15000);
+        link.onload = () => settle(true);
         link.onerror = () => {
-          console.warn("[Switcher] Theme CSS failed to load:", link.href);
-          if (overlay) overlay.remove();
-          resolve();
+          warn("theme CSS failed to load:", link.href);
+          settle(false);
         };
-
+        this.#pending = { link, cancel: () => settle(false) };
         document.head.appendChild(link);
       });
     }
 
     static async applyNoTheme(fromSync = false) {
-      // Only increment sequence if this is a local action, not from sync
-      let sequence;
-      if (!fromSync) {
-        sequence = ++state.themeSequence;
-        console.log(
-          `[Switcher] Applying default (no theme) [seq: ${sequence}]`,
-        );
-      } else {
-        console.log("[Switcher] Applying default (no theme) [from sync]");
-      }
+      const sequence = fromSync ? state.themeSequence : state.nextSequence();
 
-      const existingLink = document.getElementById("theme-switcher-css");
-      if (existingLink) existingLink.remove();
+      this.#pending?.cancel();
+      const link =
+        this.#committed ?? document.getElementById("theme-switcher-css");
+      link?.remove();
+      this.#committed = null;
 
-      CSSVariableManager.clearAllThemeVars();
-
-      // Clear any remaining snippet styles from all themes/schemes
+      CSSVariableManager.clearAllThemeVars(); // needs the current theme/scheme, so before nulling
       SnippetManager.clearAllStyles();
 
-      await state.set(state.getKey("theme"), "no-theme");
-      await state.remove(state.getKey("colorScheme"));
+      quietIf(fromSync, () => {
+        state.set(state.getKey("theme"), "no-theme");
+        state.remove(state.getKey("colorScheme"));
+      });
 
       state.currentTheme = null;
       state.currentScheme = null;
 
-      // Only broadcast if this was a local action
       if (!fromSync) {
         crossTabSync.broadcast("theme-change", {
           theme: "no-theme",
           scheme: null,
-          sequence: sequence,
+          sequence,
         });
       }
-
-      console.log("[Switcher] Default theme applied");
     }
 
     static async switchScheme(schemeName) {
-      if (!state.currentTheme) return;
-      await this.apply(state.currentTheme, schemeName);
+      if (state.currentTheme) await this.apply(state.currentTheme, schemeName);
     }
   }
 
-  // =========================================================================
+  // ===========================================================================
   // SNIPPET MANAGER
-  // =========================================================================
+  // ===========================================================================
 
   class SnippetManager {
+    static #gen = 0; // bumped whenever in-flight applies should be discarded
+    static #css = new Map(); // file -> Promise<string>
+    static #norm = { src: null, list: [] };
+
+    // --- helpers ---------------------------------------------------------------
+
+    static #key(type, name, extra) {
+      return state.getKey(
+        type,
+        state.currentTheme,
+        state.currentScheme,
+        name,
+        extra,
+      );
+    }
+
+    static styleId(name) {
+      return `snippet-css-${state.currentTheme}-${state.currentScheme}-${name}`;
+    }
+
+    static #removeStyle(id) {
+      document.getElementById(id)?.remove();
+    }
+
+    static #fetchCSS(file) {
+      if (!this.#css.has(file)) {
+        const p = fetch(assetURL(CONFIG.dirs.snippets + file)).then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status} for ${file}`);
+          return r.text();
+        });
+        p.catch(() => this.#css.delete(file));
+        this.#css.set(file, p);
+      }
+      return this.#css.get(file);
+    }
+
+    static invalidateCache() {
+      this.#css.clear();
+    }
+
+    // Normalised snippet list, memoised per state.snippets array.
+    static all() {
+      if (this.#norm.src !== state.snippets) {
+        this.#norm = { src: state.snippets, list: [] };
+        this.#norm.list = state.snippets
+          .map((r) => this.normalizeSnippet(r))
+          .filter(Boolean);
+      }
+      return this.#norm.list;
+    }
+
+    static find(name) {
+      return this.all().find((s) => s.name === name) ?? null;
+    }
+
+    // --- vars ------------------------------------------------------------------
+
     static applyVars(snippet) {
-      if (!state.currentTheme || !state.currentScheme || !snippet.vars) return;
-
-      Object.entries(snippet.vars).forEach(([varName, meta]) => {
-        const key = state.getKey(
-          "snippetVar",
-          state.currentTheme,
-          state.currentScheme,
-          snippet.name,
-          varName,
-        );
-        let value = state.get(key);
-
+      if (!hasScheme() || !snippet.vars) return;
+      for (const [varName, meta] of Object.entries(snippet.vars)) {
+        let value = state.get(this.#key("snippetVar", snippet.name, varName));
         if (!value && meta.default !== undefined) {
           value =
             meta.type === "number"
               ? `${meta.default}${meta.unit || ""}`
               : meta.default;
         }
-
-        if (value) {
-          CSSVariableManager.setVar(varName, value);
-        }
-      });
+        if (value) CSSVariableManager.setVar(varName, value);
+      }
     }
 
     static clearVars(snippet) {
-      if (!snippet.vars) return;
-      Object.keys(snippet.vars).forEach((v) => CSSVariableManager.removeVar(v));
+      if (snippet.vars)
+        Object.keys(snippet.vars).forEach((v) =>
+          CSSVariableManager.removeVar(v),
+        );
     }
 
     static clearAllStyles() {
-      // Remove all snippet style elements from any theme/scheme
+      this.#gen++;
       document
         .querySelectorAll('style[id^="snippet-css-"]')
         .forEach((el) => el.remove());
-      console.log("[Switcher] Cleared all snippet styles");
     }
+
+    // --- CSS transform (unchanged logic) ---------------------------------------
 
     // Split CSS into typed segments based on /* switcher: global|scoped */ annotations.
     // Content before any annotation defaults to 'scoped'.
@@ -1862,190 +1561,141 @@
       return transformed;
     }
 
-    static async apply(snippet, enabled, scopes = [], global = true) {
-      if (!state.currentTheme || !state.currentScheme) return;
+    static #build(snippet, css, scopes, global) {
+      const segments = this.parseAnnotatedCSS(css);
+      const globalCss = segments
+        .filter((s) => s.type === "global")
+        .map((s) => s.css)
+        .join("\n");
+      const scopedCss = segments
+        .filter((s) => s.type === "scoped")
+        .map((s) => s.css)
+        .join("\n");
 
-      const id = `snippet-css-${state.currentTheme}-${state.currentScheme}-${snippet.name}`;
+      let out = "";
+      if (global && globalCss.trim())
+        out += `/* switcher: global */\n${globalCss}\n`;
+
+      out += scopes
+        .map((scopeName) => {
+          const selector = snippet.scopes[scopeName] || "body";
+          const card = selector.match(/\.([\w-]+)-card/);
+          const body = card
+            ? this.transformCardCSS(
+                scopedCss,
+                `.${card[1]}-card`,
+                this.splitTopLevel(selector),
+              )
+            : scopedCss;
+          return `/* scope: ${scopeName} */\n${body}`;
+        })
+        .join("\n");
+      return out;
+    }
+
+    static async apply(snippet, enabled, scopes = [], global = true) {
+      if (!hasScheme()) return;
+      const id = this.styleId(snippet.name);
 
       if (!enabled) {
-        document
-          .querySelectorAll(`style[id="${id}"]`)
-          .forEach((el) => el.remove());
+        this.#removeStyle(id);
         this.clearVars(snippet);
-        // DELETE these lines:
-        // if (snippet.vars && state.currentTheme && state.currentScheme) {
-        //     Object.keys(snippet.vars).forEach(varName => {
-        //         state.remove(state.getKey('snippetVar', state.currentTheme, state.currentScheme, snippet.name, varName));
-        //     });
-        // }
         return;
       }
 
+      const gen = this.#gen;
       try {
-        const css = await fetch(`${CONFIG.dirs.snippets}${snippet.file}`).then(
-          (r) => r.text(),
-        );
+        const css = await this.#fetchCSS(snippet.file);
+        // Theme/scheme changed or everything was cleared while we were fetching.
+        if (gen !== this.#gen || id !== this.styleId(snippet.name)) return;
 
-        document
-          .querySelectorAll(`style[id="${id}"]`)
-          .forEach((el) => el.remove());
-
-        const style = document.createElement("style");
-        style.id = id;
-        document.head.appendChild(style);
-
-        const segments = this.parseAnnotatedCSS(css);
-
-        const globalSegments = segments.filter((s) => s.type === "global");
-        const scopedSegments = segments.filter((s) => s.type === "scoped");
-
-        let output = "";
-
-        // Global segments: emitted once, only when global is enabled
-        if (global) {
-          const globalCss = globalSegments.map((s) => s.css).join("\n");
-          if (globalCss.trim()) {
-            output += `/* switcher: global */\n${globalCss}\n`;
-          }
+        let style = document.getElementById(id);
+        if (!style) {
+          style = document.createElement("style");
+          style.id = id;
+          document.head.appendChild(style);
         }
-
-        // Scoped segments: emitted once per selected scope through the card transformer
-        output += scopes
-          .map((scopeName) => {
-            const selector = snippet.scopes[scopeName] || "body";
-            const scopeCss = scopedSegments.map((s) => s.css).join("\n");
-
-            const cardTypeMatch = selector.match(/\.([\w-]+)-card/);
-            if (!cardTypeMatch) {
-              return `/* scope: ${scopeName} */\n${scopeCss}`;
-            }
-
-            const cardClass = `.${cardTypeMatch[1]}-card`;
-            const scopeSelectors = this.splitTopLevel(selector);
-            const transformed = this.transformCardCSS(
-              scopeCss,
-              cardClass,
-              scopeSelectors,
-            );
-
-            return `/* scope: ${scopeName} */\n${transformed}`;
-          })
-          .join("\n");
-
-        style.textContent = output;
+        style.textContent = this.#build(snippet, css, scopes, global);
         this.applyVars(snippet);
-      } catch (err) {
-        console.warn("Snippet load error:", err);
+      } catch (e) {
+        warn(`snippet "${snippet.name}" failed to load`, e);
       }
     }
 
-    static getEnabled(name) {
-      if (!state.currentTheme || !state.currentScheme) return false;
-      const value = state.get(
-        state.getKey(
-          "snippetEnabled",
-          state.currentTheme,
-          state.currentScheme,
-          name,
+    // Re-applies every snippet for the current theme/scheme. Fetched CSS is cached,
+    // so switching schemes no longer re-downloads anything.
+    static reload() {
+      this.clearAllStyles();
+      return Promise.all(
+        this.all().map((s) =>
+          this.apply(
+            s,
+            this.getEnabled(s.name),
+            this.getScopes(s.name),
+            this.getGlobal(s.name),
+          ),
         ),
       );
-      return value === "1";
+    }
+
+    static loadAll() {
+      return this.reload();
+    }
+
+    // --- persisted state -------------------------------------------------------
+
+    static getEnabled(name) {
+      return (
+        hasScheme() && state.get(this.#key("snippetEnabled", name)) === "1"
+      );
     }
 
     static getScopes(name) {
-      if (!state.currentTheme || !state.currentScheme) return ["all"];
-      const raw = state.get(
-        state.getKey(
-          "snippetScopes",
-          state.currentTheme,
-          state.currentScheme,
-          name,
-        ),
-      );
+      if (!hasScheme()) return ["all"];
+      const raw = state.get(this.#key("snippetScopes", name));
       try {
         return raw ? JSON.parse(raw) : ["all"];
       } catch (e) {
-        console.error("[Switcher] Error parsing scopes:", e, raw);
+        fail("bad scopes value", raw, e);
         return ["all"];
       }
     }
 
-    static async setEnabled(name, enabled) {
-      if (!state.currentTheme || !state.currentScheme) return;
-      const enabledKey = state.getKey(
-        "snippetEnabled",
-        state.currentTheme,
-        state.currentScheme,
-        name,
-      );
-      const scopesKey = state.getKey(
-        "snippetScopes",
-        state.currentTheme,
-        state.currentScheme,
-        name,
-      );
-      if (enabled) {
-        await state.set(enabledKey, "1");
-      } else {
-        // Disabled = no keys needed; absence is equivalent to false/empty
-        await state.remove(enabledKey);
-        await state.remove(scopesKey);
-      }
-    }
-
-    static async setScopes(name, scopes) {
-      if (!state.currentTheme || !state.currentScheme) return;
-      const key = state.getKey(
-        "snippetScopes",
-        state.currentTheme,
-        state.currentScheme,
-        name,
-      );
-      if (scopes && scopes.length > 0) {
-        await state.set(key, JSON.stringify(scopes));
-      } else {
-        await state.remove(key);
-      }
-    }
-
     static getGlobal(name) {
-      if (!state.currentTheme || !state.currentScheme) return true;
-      const value = state.get(
-        state.getKey(
-          "snippetGlobal",
-          state.currentTheme,
-          state.currentScheme,
-          name,
-        ),
+      return (
+        !hasScheme() || state.get(this.#key("snippetGlobal", name)) !== "0"
       );
-      return value !== "0";
     }
 
-    static async setGlobal(name, enabled) {
-      if (!state.currentTheme || !state.currentScheme) return;
-      const key = state.getKey(
-        "snippetGlobal",
-        state.currentTheme,
-        state.currentScheme,
-        name,
-      );
-      if (!enabled) {
-        await state.set(key, "0");
+    static setEnabled(name, enabled) {
+      if (!hasScheme()) return;
+      if (enabled) {
+        state.set(this.#key("snippetEnabled", name), "1");
       } else {
-        await state.remove(key); // absence = true (default on)
+        // Absence means disabled / no scopes.
+        state.remove(this.#key("snippetEnabled", name));
+        state.remove(this.#key("snippetScopes", name));
       }
     }
 
-    static async setVar(snippetName, varName, value) {
-      if (!state.currentTheme || !state.currentScheme) return;
-      const key = state.getKey(
-        "snippetVar",
-        state.currentTheme,
-        state.currentScheme,
-        snippetName,
-        varName,
-      );
-      await state.set(key, value);
+    static setScopes(name, scopes) {
+      if (!hasScheme()) return;
+      const key = this.#key("snippetScopes", name);
+      if (scopes?.length) state.set(key, JSON.stringify(scopes));
+      else state.remove(key);
+    }
+
+    static setGlobal(name, enabled) {
+      if (!hasScheme()) return;
+      const key = this.#key("snippetGlobal", name);
+      if (enabled)
+        state.remove(key); // absence = on
+      else state.set(key, "0");
+    }
+
+    static setVar(snippetName, varName, value) {
+      if (hasScheme())
+        state.set(this.#key("snippetVar", snippetName, varName), value);
     }
 
     // File name without folder or .css extension
@@ -2059,9 +1709,10 @@
 
     static normalizeSnippet(raw) {
       if (typeof raw === "string") {
+        const stem = this.fileStem(raw);
         return {
-          name: this.fileStem(raw),
-          displayName: this.fileStem(raw),
+          name: stem,
+          displayName: stem,
           file: raw,
           vars: {},
           scopes: { all: "body" },
@@ -2077,13 +1728,12 @@
             : r && (r.name || this.fileStem(r.file))) || "unnamed";
         const baseName = stemOf(raw);
         // Category: explicit value, else the folder part of "file"
-        const folder =
-          raw.file && raw.file.includes("/")
-            ? raw.file.split("/").slice(0, -1).join("/")
-            : null;
+        const folder = raw.file?.includes("/")
+          ? raw.file.split("/").slice(0, -1).join("/")
+          : null;
         const category = raw.category || folder || null;
-        // Same display name in several categories: qualify the internal key so
-        // state, <style> ids and DOM lookups don't collide
+        // Same display name in several categories: qualify the key so state,
+        // <style> ids and DOM lookups don't collide.
         const isDuplicate =
           category &&
           (state.snippets || []).filter((r) => stemOf(r) === baseName).length >
@@ -2095,212 +1745,118 @@
             ? (state.scopePresets || {})[raw.scopes] || { all: "body" }
             : raw.scopes || { all: "body" };
         return {
-          name: name,
+          name,
           displayName: baseName,
           file: raw.file || `${name}.css`,
           vars: raw.vars || {},
-          scopes: scopes,
-          category: category,
+          scopes,
+          category,
           hasGlobal: raw.hasGlobal === true,
         };
       }
 
-      console.warn("[Switcher] Invalid snippet format:", raw);
+      warn("invalid snippet entry", raw);
       return null;
     }
 
-    static loadAll() {
-      state.snippets.forEach((raw) => {
-        const snippet = this.normalizeSnippet(raw);
-
-        if (!snippet) return;
-
-        const enabled = this.getEnabled(snippet.name);
-        const scopes = this.getScopes(snippet.name);
-        const global = this.getGlobal(snippet.name);
-
-        if (state.snippetUpdateTimeouts.has(snippet.name)) {
-          clearTimeout(state.snippetUpdateTimeouts.get(snippet.name));
+    static disableAll() {
+      if (!hasScheme()) return;
+      this.#gen++;
+      const keys = [];
+      for (const s of this.all()) {
+        keys.push(
+          this.#key("snippetEnabled", s.name),
+          this.#key("snippetScopes", s.name),
+          this.#key("snippetGlobal", s.name),
+        );
+        for (const varName of Object.keys(s.vars ?? {})) {
+          keys.push(this.#key("snippetVar", s.name, varName));
         }
-
-        const timeout = setTimeout(() => {
-          this.apply(snippet, enabled, scopes, global);
-          state.snippetUpdateTimeouts.delete(snippet.name);
-        }, 10);
-
-        state.snippetUpdateTimeouts.set(snippet.name, timeout);
-      });
-    }
-
-    static async disableAll() {
-      if (!state.currentTheme || !state.currentScheme) return;
-
-      state.snippetUpdateTimeouts.forEach((timeoutId) =>
-        clearTimeout(timeoutId),
-      );
-      state.snippetUpdateTimeouts.clear();
-
-      state.snippets.forEach((raw) => {
-        const snippet = this.normalizeSnippet(raw);
-        if (!snippet) return;
-
-        state.remove(
-          state.getKey(
-            "snippetEnabled",
-            state.currentTheme,
-            state.currentScheme,
-            snippet.name,
-          ),
-        );
-        state.remove(
-          state.getKey(
-            "snippetScopes",
-            state.currentTheme,
-            state.currentScheme,
-            snippet.name,
-          ),
-        );
-        state.remove(
-          state.getKey(
-            "snippetGlobal",
-            state.currentTheme,
-            state.currentScheme,
-            snippet.name,
-          ),
-        );
-
-        if (snippet.vars) {
-          Object.keys(snippet.vars).forEach((varName) => {
-            state.remove(
-              state.getKey(
-                "snippetVar",
-                state.currentTheme,
-                state.currentScheme,
-                snippet.name,
-                varName,
-              ),
-            );
-          });
-        }
-
-        const id = `snippet-css-${state.currentTheme}-${state.currentScheme}-${snippet.name}`;
-        document
-          .querySelectorAll(`style[id="${id}"]`)
-          .forEach((el) => el.remove());
-
-        this.clearVars(snippet);
-      });
-
-      document.body.offsetHeight;
-
-      console.log("[Switcher] All snippets disabled");
+        this.#removeStyle(this.styleId(s.name));
+        this.clearVars(s);
+      }
+      storage.batchRemove(keys);
     }
   }
 
-  // =========================================================================
-  // FAVORITES MANAGER
-  // =========================================================================
+  // ===========================================================================
+  // FAVORITES
+  // ===========================================================================
 
   class FavoritesManager {
     static getFavoritesIndex() {
-      return storage.config["favorites-index"] || [];
+      return storage.get("favorites-index") || [];
     }
 
     static getAll() {
       return this.getFavoritesIndex()
-        .map((name) => storage.config[`favorite-${name}`])
+        .map((n) => storage.get(`favorite-${n}`))
         .filter(Boolean);
     }
 
     static async save(name) {
-      // Capture explicitly modified scheme colors (editableVars + scheme-scoped globalVarGroups)
-      const schemeGroupVars = CONFIG.globalVarGroups
-        .filter((g) => g.scope === "scheme")
-        .flatMap((g) => g.vars);
       const colors = {};
-      for (const v of [...CONFIG.editableVars, ...schemeGroupVars]) {
-        const userOverride = state.getThemeVar(v.name);
-        if (userOverride) {
-          colors[v.name] = userOverride;
-        }
+      for (const v of schemeVarList()) {
+        const override = state.getThemeVar(v.name);
+        if (override) colors[v.name] = override;
       }
 
-      // Capture explicitly modified global colors (global-scoped globalVarGroups).
-      // Derived global vars with no user override are omitted — they will
-      // re-derive automatically when their parent scheme var is restored.
+      // Derived global vars without an override are omitted; they re-derive
+      // from their parent when it is restored.
       const globalColors = {};
-      for (const v of CONFIG.globalVarGroups
-        .filter((g) => g.scope === "global")
-        .flatMap((g) => g.vars)) {
-        const userOverride = state.getGlobalVar(v.name);
-        if (userOverride) {
-          globalColors[v.name] = userOverride;
-        }
+      for (const v of GLOBAL_VARS) {
+        const override = state.getGlobalVar(v.name);
+        if (override) globalColors[v.name] = override;
       }
 
-      // Capture enabled/modified snippets
       const snippets = {};
-      for (const raw of state.snippets) {
-        const snippet = SnippetManager.normalizeSnippet(raw);
-        if (!snippet) continue;
-
-        const enabled = SnippetManager.getEnabled(snippet.name);
-        const scopes = SnippetManager.getScopes(snippet.name);
+      for (const snippet of SnippetManager.all()) {
+        if (!SnippetManager.getEnabled(snippet.name)) continue;
 
         const vars = {};
-        if (snippet.vars) {
-          for (const [varName, meta] of Object.entries(snippet.vars)) {
-            const key = state.getKey(
+        for (const [varName, meta] of Object.entries(snippet.vars ?? {})) {
+          const saved = state.get(
+            state.getKey(
               "snippetVar",
               state.currentTheme,
               state.currentScheme,
               snippet.name,
               varName,
-            );
-            const saved = state.get(key);
-            const defaultVal =
-              meta.default !== undefined
-                ? meta.type === "number"
-                  ? `${meta.default}${meta.unit || ""}`
-                  : String(meta.default)
-                : null;
-            if (saved && saved !== defaultVal) {
-              vars[varName] = saved;
-            }
-          }
+            ),
+          );
+          const def =
+            meta.default === undefined
+              ? null
+              : meta.type === "number"
+                ? `${meta.default}${meta.unit || ""}`
+                : String(meta.default);
+          if (saved && saved !== def) vars[varName] = saved;
         }
 
-        if (enabled) {
-          const entry = { enabled, scopes };
-          if (Object.keys(vars).length > 0) entry.vars = vars;
-          snippets[snippet.name] = entry;
-        }
+        const entry = {
+          enabled: true,
+          scopes: SnippetManager.getScopes(snippet.name),
+        };
+        if (!SnippetManager.getGlobal(snippet.name)) entry.global = false;
+        if (Object.keys(vars).length) entry.vars = vars;
+        snippets[snippet.name] = entry;
       }
 
-      // Nothing to save
+      const linked = state.isLinked();
       if (
-        !Object.keys(colors).length &&
-        !Object.keys(globalColors).length &&
-        !Object.keys(snippets).length
+        !linked &&
+        ![colors, globalColors, snippets].some((o) => Object.keys(o).length)
       )
         return false;
 
-      const index = this.getFavoritesIndex();
+      const index = [...this.getFavoritesIndex()];
       const isNew = !index.includes(name);
+      // Overwriting an existing favorite is always allowed; the cap is for new ones.
+      if (isNew && index.length >= CONFIG.maxFavorites) return "limit";
 
-      // Enforce the favorites limit for new entries only — overwriting
-      // an existing favorite by the same name is always allowed.
-      if (isNew && index.length >= CONFIG.maxFavorites) {
-        return "limit";
-      }
-
-      const favorite = { name, colors, globalColors, snippets };
-      await storage.set(`favorite-${name}`, favorite);
-
-      if (isNew) {
-        index.push(name);
-        await storage.set("favorites-index", index);
-      }
+      const favorite = { name, colors, globalColors, snippets, linked };
+      storage.set(`favorite-${name}`, favorite);
+      if (isNew) storage.set("favorites-index", [...index, name]);
 
       crossTabSync.broadcast("favorite-change", {
         action: "save",
@@ -2310,109 +1866,91 @@
       return true;
     }
 
-    static async apply(name) {
-      const favorite = storage.config[`favorite-${name}`];
-      if (!favorite) return;
-
-      // --- Apply scheme colors ---
+    // Applies a favorite to the live page. Storage writes all happen
+    // synchronously (so callers can wrap this in storage.silent); the returned
+    // promise only covers snippet CSS loading.
+    static applyData(favorite) {
       const updates = {};
-      state.suppressSave = true;
-
-      for (const [varName, value] of Object.entries(favorite.colors || {})) {
-        CSSVariableManager.setVar(varName, value);
-        const key = state.getKey(
-          "cssVar",
-          state.currentTheme,
-          state.currentScheme,
-          varName,
-        );
-        updates[key] = value;
-
-        const input = document.querySelector(
-          `.theme-switcher__color-input[data-var-name='${varName}']`,
-        );
-        if (input) {
-          ColorisManager.updateInput(input, value);
-          ColorisManager.markModified(input, true);
-        }
-
-        CSSVariableManager.updateDependentGlobalVars(varName, value);
-        CSSVariableManager.updateDependentSchemeVars(varName, value);
+      for (const [varName, value] of Object.entries(favorite.colors ?? {})) {
+        updates[
+          state.getKey(
+            "cssVar",
+            state.currentTheme,
+            state.currentScheme,
+            varName,
+          )
+        ] = value;
       }
-
-      state.suppressSave = false;
-      await storage.batchSet(updates);
-
-      // --- Apply global colors ---
-      // Derived global vars not in globalColors are already updated above
-      // via updateDependentGlobalVars. Explicit overrides are applied here,
-      // overriding any derived value set in the scheme colors pass.
-      const globalUpdates = {};
+      storage.batchSet(updates);
       for (const [varName, value] of Object.entries(
-        favorite.globalColors || {},
+        favorite.globalColors ?? {},
       )) {
-        await state.setGlobalVar(varName, value);
-        CSSVariableManager.setVar(varName, value);
-
-        const input = document.querySelector(
-          `.theme-switcher__color-input[data-var-name='${varName}']`,
-        );
-        if (input) {
-          ColorisManager.updateInput(input, value);
-          ColorisManager.markModified(input, true);
-        }
+        state.setGlobalVar(varName, value);
       }
-
-      if (window.UIManager) {
-        UIManager.refreshAllPinStates();
+      // Mode first: it decides which defaults the overrides sit on top of.
+      // (Favorites saved before linked mode existed leave the mode alone.)
+      if (typeof favorite.linked === "boolean" && state.getLinkedInfo()) {
+        state.setLinked(favorite.linked);
       }
+      CSSVariableManager.loadAllThemeVars();
+      ui.updateAllColorInputs();
 
-      // --- Apply snippets: full replacement ---
-      await SnippetManager.disableAll();
-
-      for (const raw of state.snippets) {
-        const snippet = SnippetManager.normalizeSnippet(raw);
-        if (!snippet) continue;
-
-        const saved = (favorite.snippets || {})[snippet.name];
-        const enabled = saved ? saved.enabled : false;
-        const scopes = saved ? saved.scopes : [];
-        const vars = saved ? saved.vars || {} : {};
-
+      // Snippets: full replacement.
+      SnippetManager.disableAll();
+      const jobs = [];
+      for (const snippet of SnippetManager.all()) {
+        const saved = favorite.snippets?.[snippet.name];
+        const enabled = !!saved?.enabled;
+        const scopes = saved?.scopes ?? [];
+        const global = saved?.global !== false;
         if (enabled) {
-          await SnippetManager.setEnabled(snippet.name, enabled);
-          await SnippetManager.setScopes(snippet.name, scopes);
-          for (const [varName, value] of Object.entries(vars)) {
-            await SnippetManager.setVar(snippet.name, varName, value);
+          SnippetManager.setEnabled(snippet.name, true);
+          SnippetManager.setScopes(snippet.name, scopes);
+          if (!global) SnippetManager.setGlobal(snippet.name, false);
+          for (const [varName, value] of Object.entries(saved.vars ?? {})) {
+            SnippetManager.setVar(snippet.name, varName, value);
           }
         }
-
-        await SnippetManager.apply(snippet, enabled, scopes);
+        jobs.push(SnippetManager.apply(snippet, enabled, scopes, global));
       }
+      return Promise.all(jobs);
+    }
 
-      if (window.UIManager) {
-        UIManager.buildSnippetUI();
-        requestAnimationFrame(() => UIManager.applyDropdownStyles());
+    static async apply(name) {
+      const favorite = storage.get(`favorite-${name}`);
+      if (!favorite) return;
+
+      let done;
+      state.suppressSave = true; // ignore change events fired by Coloris while inputs update
+      try {
+        done = this.applyData(favorite);
+      } finally {
+        state.suppressSave = false;
       }
+      await done;
 
+      ui.buildSnippetUI();
+      requestAnimationFrame(() => ui.applyDropdownStyles());
       crossTabSync.broadcast("favorite-applied", { name, favorite });
     }
 
     static async delete(name) {
-      await storage.remove(`favorite-${name}`);
-      const index = this.getFavoritesIndex().filter((n) => n !== name);
-      await storage.set("favorites-index", index);
+      storage.remove(`favorite-${name}`);
+      storage.set(
+        "favorites-index",
+        this.getFavoritesIndex().filter((n) => n !== name),
+      );
       crossTabSync.broadcast("favorite-change", { action: "delete", name });
     }
   }
 
-  // =========================================================================
-  // SWATCH PIN MANAGER
-  // =========================================================================
+  // ===========================================================================
+  // SWATCH PINS
+  // ===========================================================================
 
   class SwatchPinManager {
     static getAll() {
-      return storage.config["coloris-swatches"] || [];
+      return storage.get("coloris-swatches") || [];
     }
 
     static isColorPinned(color) {
@@ -2420,355 +1958,366 @@
     }
 
     static async pin(color) {
-      const swatches = this.getAll();
-      if (!swatches.includes(color)) {
-        swatches.push(color);
-        await storage.set("coloris-swatches", swatches);
-        crossTabSync.broadcast("swatch-pin-change", { swatches });
-      }
+      const current = this.getAll();
+      if (current.includes(color)) return;
+      const swatches = [...current, color];
+      storage.set("coloris-swatches", swatches);
+      crossTabSync.broadcast("swatch-pin-change", { swatches });
     }
 
     static async unpin(color) {
       const swatches = this.getAll().filter((c) => c !== color);
-      await storage.set("coloris-swatches", swatches);
+      storage.set("coloris-swatches", swatches);
       crossTabSync.broadcast("swatch-pin-change", { swatches });
     }
   }
 
-  // =========================================================================
-  // UI CONTROLLER - OBSERVER PATTERN
-  // =========================================================================
+  // ===========================================================================
+  // UI CONTROLLER (state observers -> UIManager)
+  // Theme/scheme work itself lives in ThemeManager.refresh(); this only
+  // updates the UI, batched into one frame.
+  // ===========================================================================
 
   class UIController {
+    static #ready = false;
+    static #raf = 0;
+    static #pending = { snippets: false, inputs: false };
+
     static initialize() {
-      state.subscribe("currentTheme", (themeName) =>
-        this.onThemeChange(themeName),
-      );
-      state.subscribe("currentScheme", (schemeName) =>
-        this.onSchemeChange(schemeName),
-      );
+      if (this.#ready) return;
+      this.#ready = true;
+      state.subscribe("currentTheme", (t) => this.onThemeChange(t));
+      state.subscribe("currentScheme", (s) => this.onSchemeChange(s));
     }
 
     static onThemeChange(themeName) {
-      console.log("[Switcher] Theme changed to:", themeName);
-
       if (!themeName || themeName === "no-theme") {
-        UIManager.highlightActiveTheme("no-theme");
-        UIManager.hideThemeElements();
-        UIManager.updateButtonLabel("Themes");
+        ui.highlightActiveTheme("no-theme");
+        ui.hideThemeElements();
+        ui.updateButtonLabel("Themes");
         return;
       }
-
-      UIManager.highlightActiveTheme(themeName);
-      UIManager.showThemeElements();
+      ui.highlightActiveTheme(themeName);
+      ui.showThemeElements();
 
       const theme = state.getTheme(themeName);
       if (theme) {
-        UIManager.updateButtonLabel(theme.label || theme.name);
-
-        if (Object.keys(state.colorSchemes).length > 0) {
-          CSSVariableManager.loadAllThemeVars();
-        }
+        ui.updateButtonLabel(theme.label || theme.name);
+        ThemeManager.scheduleRefresh();
       }
-
-      // Rebuild snippet UI to reflect the new theme's snippet states
-      if (window.UIManager && state.snippets.length > 0) {
-        setTimeout(() => {
-          UIManager.buildSnippetUI();
-        }, 50);
-      }
-
-      requestAnimationFrame(() => {
-        UIManager.applyDropdownStyles();
-      });
+      // Inputs too: switching to a theme that reuses the scheme name doesn't fire onSchemeChange.
+      this.#queueSync({ snippets: true, inputs: true });
     }
 
     static onSchemeChange(schemeName) {
-      console.log("[Switcher] Scheme changed to:", schemeName);
-
-      if (Object.keys(state.colorSchemes).length === 0) {
-        console.log(
-          "[Switcher] Color schemes not loaded yet, skipping scheme change",
-        );
-        return;
-      }
-
-      CSSVariableManager.loadAllThemeVars();
-
-      // Clear all snippet styles from previous scheme before loading new ones
-      SnippetManager.clearAllStyles();
-      SnippetManager.loadAll();
-
-      UIManager.highlightActiveScheme(schemeName);
-
-      // Rebuild snippet UI to reflect the new scheme's snippet states
-      if (window.UIManager && state.snippets.length > 0) {
-        UIManager.buildSnippetUI();
-      }
-
-      // Update button label to show scheme name
+      if (!hasSchemeData()) return;
+      ThemeManager.scheduleRefresh();
+      ui.highlightActiveScheme(schemeName);
       if (schemeName) {
-        const displayName =
-          schemeName.charAt(0).toUpperCase() + schemeName.slice(1);
-        UIManager.updateButtonLabel(displayName);
+        ui.updateButtonLabel(
+          schemeName.charAt(0).toUpperCase() + schemeName.slice(1),
+        );
       }
+      this.#queueSync({ snippets: true, inputs: true });
+    }
 
-      setTimeout(() => {
-        UIManager.updateAllColorInputs();
-      }, 50);
-
-      requestAnimationFrame(() => {
-        UIManager.applyDropdownStyles();
+    static #queueSync({ snippets = false, inputs = false }) {
+      this.#pending.snippets ||= snippets;
+      this.#pending.inputs ||= inputs;
+      if (this.#raf) return;
+      this.#raf = requestAnimationFrame(() => {
+        this.#raf = 0;
+        const todo = this.#pending;
+        this.#pending = { snippets: false, inputs: false };
+        if (todo.snippets && state.snippets.length) ui.buildSnippetUI();
+        if (todo.inputs) ui.updateAllColorInputs();
+        ui.applyDropdownStyles();
       });
     }
   }
 
-  // =========================================================================
-  // EVENT HANDLERS
-  // =========================================================================
+  // ===========================================================================
+  // DOM EVENT HANDLERS (local user actions)
+  // ===========================================================================
+
+  const scopeOf = (el) =>
+    el?.closest(".theme-switcher__color-row")?.getAttribute("data-scope") ===
+    "global"
+      ? "global"
+      : "scheme";
 
   class EventHandlers {
+    static #bound = false;
+
     static setupColorInput() {
-      document.addEventListener("change", async (e) => {
-        if (!e.target.matches(".theme-switcher__color-input")) return;
-        if (state.suppressSave) return;
+      if (this.#bound) return;
+      this.#bound = true;
+      document.addEventListener("change", (e) => {
+        const input = e.target;
+        // Snippet colour inputs share the class but are persisted by the UI (coloris:pick).
+        if (
+          !input.matches?.(".theme-switcher__color-input") ||
+          input.dataset.snippet ||
+          state.suppressSave
+        )
+          return;
 
-        const varName = e.target.dataset.varName;
-        const value = e.target.value;
-        const row = e.target.closest(".theme-switcher__color-row");
-        const isGlobal = row?.getAttribute("data-scope") === "global";
+        const varName = input.dataset.varName;
+        const value = input.value;
+        const scope = scopeOf(input);
 
-        CSSVariableManager.setVar(varName, value);
-
-        if (isGlobal) {
-          await state.setGlobalVar(varName, value);
-        } else {
-          await state.setThemeVar(varName, value);
-        }
-
-        ColorisManager.updateInput(e.target, value);
-        ColorisManager.markModified(e.target, true);
-
-        if (window.UIManager) {
-          UIManager.updatePinState(varName);
-        }
-
-        if (!isGlobal) {
-          CSSVariableManager.updateDependentGlobalVars(varName, value);
-          CSSVariableManager.updateDependentSchemeVars(varName, value);
-        }
-
-        crossTabSync.broadcast("color-var-change", {
-          varName,
-          value,
-          scope: isGlobal ? "global" : "scheme",
-        });
-
-        console.log(`[Switcher] CSS var updated: ${varName} = ${value}`);
+        ColorOps.setVar(varName, value, scope, input);
+        crossTabSync.broadcast("color-var-change", { varName, value, scope });
       });
     }
 
-    static handleResetAllColors() {
-      const resetBtn = document.querySelector(
-        ".theme-switcher__color-group-reset",
-      );
-      if (!resetBtn) return;
-
-      (async () => {
-        state.suppressSave = true;
-
-        const keysToRemove = CONFIG.editableVars.map((v) =>
-          state.getKey(
-            "cssVar",
-            state.currentTheme,
-            state.currentScheme,
-            v.name,
-          ),
-        );
-        await storage.batchRemove(keysToRemove);
-
-        for (const v of CONFIG.editableVars) {
-          // resolveValue: user override is gone (batchRemove cleared storage.config),
-          // returns scheme default or computed — resolves var() refs as needed
-          const appliedValue = CSSVariableManager.resolveValue(v.name);
-
-          if (appliedValue) {
-            CSSVariableManager.setVar(v.name, appliedValue);
-          }
-
-          const input = document.querySelector(
-            `.theme-switcher__color-input[data-var-name='${v.name}']`,
-          );
-          if (input) {
-            ColorisManager.resetInput(input, appliedValue || "");
-            ColorisManager.markModified(input, false);
-          }
-
-          if (appliedValue) {
-            CSSVariableManager.updateDependentGlobalVars(
-              v.name,
-              appliedValue,
-              true,
-            );
-            CSSVariableManager.updateDependentSchemeVars(
-              v.name,
-              appliedValue,
-              true,
-            );
-          }
-        }
-
+    static #runReset(fn) {
+      state.suppressSave = true;
+      try {
+        fn();
+      } finally {
         state.suppressSave = false;
-
-        if (window.UIManager) {
-          UIManager.refreshAllPinStates();
-        }
-
-        requestAnimationFrame(() => UIManager.applyDropdownStyles());
-
-        crossTabSync.broadcast("all-colors-reset", {});
-        console.log("[Switcher] All customizations reset");
-      })();
+      }
     }
 
-    static handleResetGroup(groupId) {
+    static async handleResetAllColors() {
+      this.#runReset(() => ColorOps.resetAll());
+      ui.refreshAllPinStates();
+      requestAnimationFrame(() => ui.applyDropdownStyles());
+      crossTabSync.broadcast("all-colors-reset", {});
+    }
+
+    static async handleResetGroup(groupId) {
       const group = CONFIG.globalVarGroups.find((g) => g.id === groupId);
       if (!group) return;
-
-      (async () => {
-        state.suppressSave = true;
-
-        if (group.scope === "global") {
-          const keysToRemove = group.vars.map((v) =>
-            state.getKey("cssVar", state.currentTheme, "_global", v.name),
-          );
-          await storage.batchRemove(keysToRemove);
-
-          for (const v of group.vars) {
-            CSSVariableManager.removeVar(v.name);
-            const { value, isModified } =
-              CSSVariableManager.resolveDerivedGlobalVar(v.name);
-            if (value) CSSVariableManager.setVar(v.name, value);
-
-            const input = document.querySelector(
-              `.theme-switcher__color-input[data-var-name='${v.name}']`,
-            );
-            if (input) {
-              ColorisManager.resetInput(input, value || "");
-              ColorisManager.markModified(input, isModified);
-            }
-          }
-        } else {
-          const keysToRemove = group.vars.map((v) =>
-            state.getKey(
-              "cssVar",
-              state.currentTheme,
-              state.currentScheme,
-              v.name,
-            ),
-          );
-          await storage.batchRemove(keysToRemove);
-
-          for (const v of group.vars) {
-            const appliedValue = CSSVariableManager.resolveValue(v.name);
-            if (appliedValue) CSSVariableManager.setVar(v.name, appliedValue);
-
-            const input = document.querySelector(
-              `.theme-switcher__color-input[data-var-name='${v.name}']`,
-            );
-            if (input) {
-              ColorisManager.resetInput(input, appliedValue || "");
-              const { isModified } = CSSVariableManager.resolveDerivedSchemeVar(
-                v.name,
-              );
-              ColorisManager.markModified(input, isModified);
-            }
-
-            if (appliedValue) {
-              CSSVariableManager.updateDependentGlobalVars(
-                v.name,
-                appliedValue,
-                true,
-              );
-              CSSVariableManager.updateDependentSchemeVars(
-                v.name,
-                appliedValue,
-                true,
-              );
-            }
-          }
-        }
-
-        state.suppressSave = false;
-
-        if (window.UIManager) UIManager.refreshAllPinStates();
-
-        crossTabSync.broadcast("group-reset", { groupId, scope: group.scope });
-        console.log(`[Switcher] Group reset: ${groupId}`);
-      })();
+      this.#runReset(() => ColorOps.resetGroup(group));
+      ui.refreshAllPinStates();
+      crossTabSync.broadcast("group-reset", { groupId, scope: group.scope });
     }
 
     static async handleColorReset(varName, input) {
-      const row = input.closest(".theme-switcher__color-row");
-      const isGlobal = row?.getAttribute("data-scope") === "global";
+      const scope = scopeOf(input);
+      ColorOps.resetVar(varName, scope, input);
+      crossTabSync.broadcast("color-var-reset", { varName, scope });
+    }
 
-      if (isGlobal) {
-        await state.removeGlobalVar(varName);
-        CSSVariableManager.removeVar(varName);
-
-        const { value, isModified } =
-          CSSVariableManager.resolveDerivedGlobalVar(varName);
-        if (value) CSSVariableManager.setVar(varName, value);
-        ColorisManager.resetInput(input, value || "");
-        ColorisManager.markModified(input, isModified);
-      } else {
-        if (!state.currentTheme || !state.currentScheme) return;
-
-        await state.removeThemeVar(varName);
-
-        // resolveValue now resolves var() scheme defaults to a concrete hex
-        const resolvedDefault = CSSVariableManager.resolveValue(varName);
-
-        if (resolvedDefault) {
-          CSSVariableManager.setVar(varName, resolvedDefault);
-          ColorisManager.resetInput(input, resolvedDefault);
-          const { isModified } =
-            CSSVariableManager.resolveDerivedSchemeVar(varName);
-          ColorisManager.markModified(input, isModified);
-          CSSVariableManager.updateDependentGlobalVars(
-            varName,
-            resolvedDefault,
-            true,
-          );
-          CSSVariableManager.updateDependentSchemeVars(
-            varName,
-            resolvedDefault,
-            true,
-          );
-        }
-      }
-
-      if (window.UIManager) {
-        UIManager.updatePinState(varName);
-      }
-
-      crossTabSync.broadcast("color-var-reset", {
-        varName,
-        scope: isGlobal ? "global" : "scheme",
+    static async handleLinkedMode(on) {
+      if (!ColorOps.setLinkedMode(on)) return;
+      crossTabSync.broadcast("linked-mode-change", {
+        theme: state.currentTheme,
+        scheme: state.currentScheme,
+        linked: on,
       });
     }
 
-    static setupResetButton() {
-      // Already handled in handleResetAllColors
+    static async handleRelinkAll() {
+      this.#runReset(() => ColorOps.relinkAll());
+      ui.refreshAllPinStates();
+      crossTabSync.broadcast("relink-all", {
+        theme: state.currentTheme,
+        scheme: state.currentScheme,
+      });
     }
+
+    /** @deprecated reset button wiring belongs to the UI file; kept so old calls don't throw. */
+    static setupResetButton() {}
   }
 
-  // Export globals for UI file
+  // ===========================================================================
+  // REMOTE (cross-tab) HANDLERS
+  // The originating tab persists; everything here mutates memory via
+  // storage.silent so N tabs don't each write the same change to the server.
+  // ===========================================================================
+
+  const quiet = (fn) => storage.silent(fn);
+
+  function syncSnippetDOM(d, global) {
+    const el = snippetEl(d.snippetName);
+    if (!el) return;
+    el.querySelector(".theme-switcher__toggle")?.setAttribute(
+      "data-active",
+      String(d.enabled),
+    );
+    const checkbox = el.querySelector(".theme-switcher__toggle-checkbox");
+    if (checkbox) checkbox.checked = d.enabled;
+    const scopes = d.scopes ?? [];
+    el.querySelectorAll(
+      ".theme-switcher__scope-checkbox:not(.theme-switcher__scope-checkbox--global)",
+    ).forEach((cb) => {
+      cb.checked = scopes.includes(cb.dataset.scope);
+    });
+    const g = el.querySelector(".theme-switcher__scope-checkbox--global");
+    if (g && d.global !== undefined) g.checked = global;
+  }
+
+  const REMOTE = {
+    async "theme-change"(d) {
+      if (d.sequence && d.sequence <= state.themeSequence) return; // stale
+      if (d.sequence) state.themeSequence = d.sequence;
+
+      if (d.theme === "no-theme") return ThemeManager.applyNoTheme(true);
+      if (state.currentTheme !== d.theme || state.currentScheme !== d.scheme) {
+        return ThemeManager.apply(d.theme, d.scheme, true);
+      }
+    },
+
+    "linked-mode-change"(d) {
+      if (d.theme !== state.currentTheme || d.scheme !== state.currentScheme)
+        return;
+      quiet(() => ColorOps.setLinkedMode(d.linked));
+    },
+
+    "relink-all"(d) {
+      if (d.theme !== state.currentTheme || d.scheme !== state.currentScheme)
+        return;
+      quiet(() => ColorOps.relinkAll());
+      ui.refreshAllPinStates();
+    },
+
+    "color-var-change"(d) {
+      quiet(() => ColorOps.setVar(d.varName, d.value, d.scope));
+      ui.refreshAllPinStates();
+    },
+
+    "color-var-reset"(d) {
+      quiet(() => ColorOps.resetVar(d.varName, d.scope));
+    },
+
+    "group-reset"(d) {
+      const group = CONFIG.globalVarGroups.find((g) => g.id === d.groupId);
+      if (!group) return;
+      quiet(() => ColorOps.resetGroup(group));
+      ui.refreshAllPinStates();
+    },
+
+    "all-colors-reset"() {
+      quiet(() => ColorOps.resetAll());
+      ui.refreshAllPinStates();
+      requestAnimationFrame(() => ui.applyDropdownStyles());
+    },
+
+    "swatch-pin-change"(d) {
+      quiet(() => storage.set("coloris-swatches", d.swatches));
+      ColorisManager.updateSwatches();
+      ui.refreshAllPinStates();
+    },
+
+    "snippet-pin-change"(d) {
+      const key = `pinned-snippet-${d.snippetName}`;
+      quiet(() => (d.pinned ? storage.set(key, true) : storage.remove(key)));
+      ui.buildSnippetUI(); // pin order changes
+    },
+
+    async "favorite-applied"(d) {
+      let done;
+      quiet(() => {
+        done = FavoritesManager.applyData(d.favorite);
+      });
+      await done;
+      ui.buildSnippetUI();
+      requestAnimationFrame(() => ui.applyDropdownStyles());
+    },
+
+    "favorite-change"(d) {
+      quiet(() => {
+        const index = FavoritesManager.getFavoritesIndex();
+        if (d.action === "save" && d.favorite) {
+          storage.set(`favorite-${d.name}`, d.favorite);
+          if (!index.includes(d.name))
+            storage.set("favorites-index", [...index, d.name]);
+        } else if (d.action === "delete") {
+          storage.remove(`favorite-${d.name}`);
+          storage.set(
+            "favorites-index",
+            index.filter((n) => n !== d.name),
+          );
+        }
+      });
+      ui.buildFavoritesUI();
+    },
+
+    "snippet-change"(d) {
+      if (d.theme !== state.currentTheme || d.scheme !== state.currentScheme)
+        return;
+      const snippet = SnippetManager.find(d.snippetName);
+      if (!snippet) return;
+
+      const global = d.global ?? true;
+      quiet(() => {
+        SnippetManager.setEnabled(snippet.name, d.enabled);
+        SnippetManager.setScopes(snippet.name, d.scopes);
+        if (d.global !== undefined)
+          SnippetManager.setGlobal(snippet.name, global);
+      });
+      SnippetManager.apply(snippet, d.enabled, d.scopes, global);
+      syncSnippetDOM(d, global);
+    },
+
+    "all-snippets-disabled"() {
+      quiet(() => SnippetManager.disableAll());
+      ui.buildSnippetUI();
+      ui.applyDropdownStyles();
+    },
+
+    "snippet-var-change"(d) {
+      if (
+        !hasScheme() ||
+        d.theme !== state.currentTheme ||
+        d.scheme !== state.currentScheme
+      )
+        return;
+
+      quiet(() => SnippetManager.setVar(d.snippetName, d.varName, d.value));
+      CSSVariableManager.setVar(d.varName, d.value);
+
+      const el = snippetEl(d.snippetName);
+      if (!el) return;
+      const sel = `[data-var-name="${esc(d.varName)}"]`;
+      const input = el.querySelector(`.theme-switcher__var-input${sel}`);
+      const select = el.querySelector(`.theme-switcher__var-select${sel}`);
+
+      if (input && d.meta?.type === "color")
+        ColorisManager.updateInput(input, d.value);
+      else if (input && d.meta)
+        input.value = String(d.value).replace(d.meta.unit || "", "");
+      else if (select) select.value = d.value;
+    },
+  };
+
+  // ===========================================================================
+  // INIT + EXPORTS
+  // ===========================================================================
+
+  let booting = null;
+
+  // One-call bootstrap (storage, data, cross-tab sync, observers, change handler).
+  // Every step is idempotent. ColorisManager.initialize() is deliberately not
+  // included: it wraps inputs that exist at call time, so call it after the UI mounts.
+  const init = () =>
+    (booting ??= (async () => {
+      await Promise.all([
+        storage.initialize(),
+        DataLoader.fetchAll(),
+        DataLoader.fetchSnippets(),
+      ]);
+      crossTabSync.initialize();
+      UIController.initialize();
+      EventHandlers.setupColorInput();
+      return window.ThemeSwitcherCore;
+    })());
+
+  storage.installOverwriteGuard();
+  storage.installExitFlush();
+
   window.ThemeSwitcherCore = {
+    version: "2.0.0",
+    init,
     CONFIG,
+    Stash,
     storage,
     state,
     CSSVariableManager,
+    ColorOps,
     ColorisManager,
     DataLoader,
     ThemeManager,

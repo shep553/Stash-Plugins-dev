@@ -1,0 +1,34 @@
+.group-card .group-card-image,
+.scene-card .scene-card-preview,
+.scene-marker-card .scene-card-preview,
+.gallery-card .thumbnail-section,
+.image-card .thumbnail-section {
+	border: 1px solid var(--media-card-border);
+	transition: var(--transition-colors);
+	border-top-left-radius: var(--snippet-media-card-radius);
+	border-top-right-radius: var(--snippet-media-card-radius);
+}
+
+.performer-card .thumbnail-section {
+	border: 1px solid var(--media-card-border);
+	transition: var(--transition-colors);
+	border-radius: var(--snippet-media-card-radius);
+}
+.performer-card .performer-card-image {
+	border-bottom-left-radius: var(--snippet-media-card-radius);
+	border-bottom-right-radius: var(--snippet-media-card-radius);
+}
+.performer-card .thumbnail-section::before,
+.performer-card .thumbnail-section::after {
+	border-top-left-radius: var(--snippet-media-card-radius);
+	border-top-right-radius: var(--snippet-media-card-radius);
+}
+
+.group-card:hover .group-card-image,
+.performer-card:hover .thumbnail-section,
+.scene-card:hover .scene-card-preview,
+.scene-marker-card:hover .scene-card-preview,
+.gallery-card:hover .thumbnail-section,
+.image-card:hover .thumbnail-section {
+	border-color: var(--media-card-border-hover);
+}

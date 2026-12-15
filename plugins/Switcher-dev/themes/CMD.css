@@ -1,0 +1,2808 @@
+/* =============================================================================
+   STASH THEME  (plain CSS, token-driven)
+   =============================================================================
+
+   CONTENTS
+     1.  TOKENS        :root variables. The only place raw colors/sizes live.
+     2.  BASE          body, links, headings, scrollbars
+     3.  BUTTONS       variant factory: slots -> consumers -> minimal -> link -> icons
+     4.  NAVIGATION    navbar, tabs, pills
+     5.  FORMS         inputs, react-select, checks, range, date picker
+     6.  OVERLAYS      dropdowns, modals, tooltips, popovers, alerts, toasts
+     7.  CONTENT       badges, tables, cards, progress
+     8.  LIST VIEW     toolbar, pagination, sidebar, filters, list dialogs
+     9.  MEDIA CARDS   scene / performer / group cards, ratings
+    10.  PAGES         home, detail pages, scene player, taggers, lightbox,
+                       settings, duplicate checker, providers / parser
+    11.  FRAGILE       selectors that break when Stash updates
+
+   TOKEN NAMES
+     --c-*                 palette. Text colors are roles: --c-text-<role>
+     --<component>[-<variant>][-<state>]-<part>
+         component  btn, nav-top, nav-tabs, nav-pills, input, check, menu, modal, card, table ...
+         variant    primary, secondary, success, danger, toolbar | light, dark | odd, even
+         state      hover, focus, active, disabled, checked, selected
+         part       bg, fg, border, ring, shadow, radius, indicator
+         e.g.  --btn-primary-hover-fg   --input-dark-bg   --nav-tabs-hover-indicator
+     --icon-<data-icon>    icon color outside buttons, named after the svg's data-icon
+     --_*                  slots and local variables. Set on elements, never in :root.
+     --nav-top-*, --nav-tabs-*, --nav-pills-* are kept separate on purpose, even
+     while their values are identical, so each can diverge later.
+
+   NOT DEFINED HERE (supplied elsewhere, do not rename)
+     --rating-color-N / --rating-text-color-N / --rating-solidbg-color-N,
+     --performer-bg-top / --performer-bg-bottom, --title-length, --tags, --card
+
+   CONVENTIONS
+     - Colors, sizes and durations come from section 1. Below it there should be
+       no color literals. Current exceptions are marked in CHANGES.md ("debug").
+     - Most rules no longer start with `body`; specificity comes from class
+       combinations. Where a rule must win over another, the comment says why.
+     - Nesting (&) is used only in 9.2 (ratings) and 10.1 (home page).
+   ============================================================================= */
+
+
+/* =============================================================================
+   1. TOKENS
+   Two layers, top to bottom: palette (raw values) and components (point at the palette).
+   To retheme, edit the palette. To tweak one component, edit its group.
+   ============================================================================= */
+
+:root {
+
+  /* ---------- Palette: surfaces, darkest -> lightest ---------- */
+  --c-bg:        #191919;  /* page background */
+  --c-card:      #2a2a2a;  /* cards, accordion bodies, tagger items */
+  --c-surface-1: #212121;  /* navbar, modals, sidebar */
+  --c-surface-2: #3e3e3e;  /* dark inputs, menus, striped rows */
+  --c-surface-3: #555555;  /* light inputs, secondary buttons, tooltips */
+  --c-border:    var(--c-surface-3);
+  --c-tag-chips: #a1a1a1;  /* tag chips and multi-select chips */
+
+  /* ---------- Palette: surface scale (one base, oklch lightness steps; an alternative to surface-1/2/3) ---------- */
+  --c-surface-base: #80868c;
+  --c-surface-10:  oklch(from var(--c-surface-base) 10% c h);
+	--c-surface-15:  oklch(from var(--c-surface-base) 15% c h);
+  --c-surface-20:  oklch(from var(--c-surface-base) 20% c h);
+	--c-surface-25:  oklch(from var(--c-surface-base) 25% c h);
+  --c-surface-30:  oklch(from var(--c-surface-base) 30% c h);
+  --c-surface-35:  oklch(from var(--c-surface-base) 35% c h);
+	--c-surface-40:  oklch(from var(--c-surface-base) 40% c h);
+  --c-surface-45:  oklch(from var(--c-surface-base) 45% c h);
+  --c-surface-50:  oklch(from var(--c-surface-base) 50% c h);
+  --c-surface-55:  oklch(from var(--c-surface-base) 55% c h);
+  --c-surface-60:  oklch(from var(--c-surface-base) 60% c h);
+	--c-surface-65:  oklch(from var(--c-surface-base) 65% c h);
+  --c-surface-70:  oklch(from var(--c-surface-base) 70% c h);
+	--c-surface-75:  oklch(from var(--c-surface-base) 75% c h);
+  --c-surface-80:  oklch(from var(--c-surface-base) 80% c h);
+	--c-surface-85:  oklch(from var(--c-surface-base) 85% c h);
+  --c-surface-90:  oklch(from var(--c-surface-base) 90% c h);
+	--c-surface-95:  oklch(from var(--c-surface-base) 95% c h);
+  --c-surface-l00: oklch(from var(--c-surface-base) 100% c h);
+
+  /* ---------- Palette: text. One token per role. The current values look like debug colors (one per role) and are kept as they are. ---------- */
+  --c-text-body:         #c7c7c7;  /* main text */
+  --c-text-muted:        #ccced5;  /* secondary text */
+  --c-text-title:        #ffffffdb;  /* headings, modal titles */
+  --c-text-btn:          #fff;  /* text on buttons and on filled accents */
+  --c-text-btn-disabled: var(--c-text-btn);
+  --c-text-minimal:      #ccced5;  /* minimal buttons, icons, react-select indicators */
+  --c-text-nav:          #ccced5;  /* navbar, tab and pill links */
+  --c-text-disabled:     var(--c-text-body);  /* dimmed by --opacity-disabled, not by a grey */
+
+  /* ---------- Palette: brand and status. Every hue has a base and a -light (hover / focus). ---------- */
+	/* --c-primary-01: oklch(from var(--c-primary) calc(l + .20) c h);
+  --c-primary-02: oklch(from var(--c-primary) calc(l + .10) c h);
+  --c-primary:   #cc7b19;
+  --c-primary-10: oklch(from var(--c-primary) calc(l - .10) c h);
+  --c-primary-20: oklch(from var(--c-primary) calc(l - .20) c h); */
+
+  --c-primary-01: oklch(from var(--c-primary) 75% c h);
+  --c-primary-02: oklch(from var(--c-primary) 85% c h);
+
+/* 	--c-primary:       #cc7b19; */
+  --c-primary-light: var(--c-primary-01);
+  --c-success:       #0c764a;
+  --c-success-light: #0f9960;
+  --c-danger:        #c82424;
+  --c-danger-light:  #db3737;
+  --c-warning:       var(--c-danger-light);  /* no amber in this palette, so warnings render red. Put a real color here to change every warning at once. */
+  --c-info:          var(--c-primary-light);
+
+  /* ---------- Palette: type ---------- */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Consolas, monospace;
+  --fs-sm:     .8rem;
+  --fs-md:     1rem;
+  --fs-lg:     1.5rem;
+  --fw-normal: 400;
+  --fw-bold:   700;
+
+  /* ---------- Palette: spacing (4px scale), shape, depth ---------- */
+/*   --sp-1:             .25rem;
+  --sp-2:             .5rem;
+  --sp-3:             .75rem;
+  --sp-4:             1rem;
+  --sp-5:             1.5rem;
+  --sp-6:             2rem; */
+  --radius-sm:        6px;
+  --radius-md:        8px;
+  --radius-lg:        12px;
+  --shadow-1:         0 1px 2px rgb(0 0 0 / .3);
+  --shadow-2:         0 4px 12px rgb(0 0 0 / .35);
+  --opacity-disabled: .6;
+
+  /* ---------- Palette: motion. Alternative easing: cubic-bezier(.2, 0, 0, 1) ---------- */
+  --dur-fast:          300ms;
+  --dur-med:           500ms;
+  --dur-slow:          1000ms;
+  --ease:              ease-in-out;
+  --transition-colors: color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    opacity var(--dur-med) var(--ease),
+    filter var(--dur-med) var(--ease);
+
+  /* ---------- Palette: focus rings (1px outline + soft glow + inner shade; -sm is for compact controls) ---------- */
+  --ring-inset:         inset 0 0 0 1px rgba(16, 22, 26, .3), inset 0 1px 1px rgba(16, 22, 26, .4);
+  --focus-ring:         0 0 0 1px var(--c-primary-light), 0 0 1px 3px var(--c-primary-light), var(--ring-inset);
+  --focus-ring-sm:      0 0 0 1px var(--c-primary-light), 0 0 1px 1px var(--c-primary-light), var(--ring-inset);
+  --focus-ring-success: 0 0 0 1px var(--c-success-light), 0 0 1px 3px var(--c-success-light), var(--ring-inset);
+  --focus-ring-danger:  0 0 0 1px var(--c-danger-light), 0 0 1px 3px var(--c-danger-light), var(--ring-inset);
+
+  /* ---------- Buttons: per variant, rest bg/fg, hover bg/fg/border, focus fg/ring (read by the factory, 3.1) ---------- */
+  --btn-primary-bg:             var(--c-primary);
+  --btn-primary-fg:             var(--c-text-btn);
+  --btn-primary-hover-bg:       var(--c-surface-1);
+  --btn-primary-hover-fg:       var(--c-primary);
+  --btn-primary-hover-border:   var(--c-primary);
+  --btn-primary-focus-fg:       var(--c-primary-light);
+  --btn-primary-focus-ring:     var(--focus-ring);
+	
+  --btn-secondary-bg:           var(--c-surface-3);
+  --btn-secondary-fg:           var(--c-text-btn);
+  --btn-secondary-hover-bg:     var(--c-surface-3);
+  --btn-secondary-hover-fg:     var(--c-primary);
+  --btn-secondary-hover-border: var(--c-surface-3);
+  --btn-secondary-focus-fg:     var(--c-primary-light);
+  --btn-secondary-focus-ring:   var(--focus-ring);
+	
+  --btn-success-bg:             var(--c-success);
+  --btn-success-fg:             var(--c-text-btn);
+  --btn-success-hover-bg:       var(--c-surface-1);
+  --btn-success-hover-fg:       var(--c-success);
+  --btn-success-hover-border:   var(--c-success);
+  --btn-success-focus-fg:       var(--c-success-light);
+  --btn-success-focus-ring:     var(--focus-ring-success);
+	
+  --btn-danger-bg:              var(--c-danger);
+  --btn-danger-fg:              var(--c-text-btn);
+  --btn-danger-hover-bg:        var(--c-surface-1);
+  --btn-danger-hover-fg:        var(--c-danger);
+  --btn-danger-hover-border:    var(--c-danger);
+  --btn-danger-focus-fg:        var(--c-danger-light);
+  --btn-danger-focus-ring:      var(--focus-ring-danger);
+	
+  --btn-toolbar-bg:             var(--c-surface-2);
+  --btn-toolbar-fg:             var(--c-text-btn);
+  --btn-toolbar-hover-bg:       var(--c-surface-2);
+  --btn-toolbar-hover-fg:       var(--c-primary);
+  --btn-toolbar-hover-border:   transparent;
+  --btn-toolbar-focus-fg:       var(--c-primary-light);
+  --btn-toolbar-focus-ring:     none;
+  --btn-toolbar-active-fg:      red;  /* debug color */
+
+  /* ---------- Navigation: three families, kept separate on purpose even though their values match (the navbar itself, then each link) ---------- */
+  --nav-top-bar-bg:           var(--c-surface-1);  /* the navbar background */
+  --nav-top-bg:               transparent;
+  --nav-top-fg:               var(--c-text-nav);
+  --nav-top-hover-bg:         transparent;
+  --nav-top-hover-fg:         var(--c-primary-light);
+  --nav-top-focus-fg:         var(--c-primary-light);
+  --nav-top-active-fg:        var(--c-primary);
+  --nav-top-indicator:        var(--c-primary);  /* underline of the active link */
+  --nav-top-hover-indicator:  var(--c-primary-light);  /* underline when hovering the active link */
+  --nav-top-indicator-size:   2px;
+	
+  --nav-tabs-bg:              transparent;
+  --nav-tabs-fg:              var(--c-text-nav);
+  --nav-tabs-hover-bg:        transparent;
+  --nav-tabs-hover-fg:        var(--c-primary-light);
+  --nav-tabs-focus-fg:        var(--c-primary-light);
+  --nav-tabs-active-fg:       var(--c-primary);
+  --nav-tabs-indicator:       var(--c-primary);  /* underline of the active link */
+  --nav-tabs-hover-indicator: var(--c-primary-light);  /* underline when hovering the active link */
+  --nav-tabs-indicator-size:  2px;
+	
+  --nav-pills-bg:             transparent;
+  --nav-pills-fg:             var(--c-text-nav);
+  --nav-pills-hover-bg:       transparent;
+  --nav-pills-hover-fg:       var(--c-primary-light);
+  --nav-pills-focus-fg:       var(--c-primary-light);
+  --nav-pills-active-fg:      var(--c-primary);
+	
+  --sidebar-bg:               var(--c-surface-1);
+  --sidebar-border:           transparent;
+
+  /* ---------- Forms: "light" inputs sit on a lighter surface, "dark" ones on a darker one ---------- */
+  --input-light-bg:       var(--c-surface-3);
+  --input-dark-bg:        var(--c-surface-2);
+  --input-disabled-bg:    var(--c-surface-2);
+  --input-fg:             var(--c-text-body);
+  --input-hover-fg:       var(--c-primary);
+  --input-selected-fg:    var(--c-primary-light);
+  --input-placeholder-fg: var(--c-text-disabled);
+  --input-light-border:   var(--c-surface-3);
+  --input-dark-border:    var(--c-surface-2);
+  --input-hover-border:   var(--c-border);
+  --input-focus-border:   var(--c-primary);
+  --input-radius:         var(--radius-sm);
+  --check-bg:             var(--input-light-bg);
+  --check-border:         var(--c-primary);
+  --check-checked-bg:     var(--c-primary);
+  --range-track-bg:       var(--c-surface-3);
+  --range-progress-bg:    var(--c-primary-light);
+  --range-thumb-bg:       var(--c-primary);
+
+  /* ---------- Overlays: dropdowns, menus, modals, tooltips, popovers, toasts ---------- */
+  --overlay-bg:         var(--c-surface-2);  /* floating surfaces (dropdowns, popovers) */
+  --overlay-border:     var(--c-border);
+  --overlay-radius:     var(--radius-lg);
+  --overlay-shadow:     var(--shadow-2);
+  --menu-item-fg:       var(--c-text-body);
+  --menu-item-hover-bg: transparent;
+  --menu-item-hover-fg: var(--c-primary);
+  --modal-dark-bg:      var(--c-surface-1);
+  --modal-light-bg:     var(--c-card);
+  --modal-header-bg:    var(--c-surface-2);
+  --modal-divider:      color-mix(in srgb, var(--c-surface-3) 60%, transparent);
+  --backdrop-bg:        #000;
+  --backdrop-opacity:   .6;
+  --tooltip-bg:         var(--c-surface-3);
+  --tooltip-fg:         var(--c-text-body);
+  --tooltip-radius:     var(--radius-sm);
+  --popover-header-bg:  var(--c-surface-3);  /* popovers also use --overlay-* */
+  --toast-bg:           var(--c-success-light);
+  --tint-bg:            18%;  /* alerts and badges are tints of a status color: how strong */
+  --tint-border:        45%;
+
+  /* ---------- Content: cards, media cards, tables, progress ---------- */
+  --card-bg:                     var(--c-card);
+  --card-header-bg:              var(--c-surface-2);
+  --card-border:                 var(--c-border);
+  --card-radius:                 var(--radius-md);
+  --card-shadow:                 var(--shadow-1);
+  --card-meta-fg:                var(--c-text-muted);
+  --media-card-border:           transparent;
+  --media-scrubber-indicator-bg: var(--c-primary);  /* preview scrubber on the card */
+  --table-bg:                    transparent;
+  --table-fg:                    var(--c-text-body);
+  --table-border:                transparent;
+  --table-head-fg:               var(--c-text-muted);
+  --table-head-bg:               var(--c-surface-1);
+  --table-stripe-odd-bg:         var(--c-surface-2);
+  --table-stripe-even-bg:        var(--c-surface-3);
+  --progress-track-bg:           var(--c-surface-3);
+  --progress-bar-bg:             var(--c-primary);
+  --progress-height:             .5rem;
+
+  /* ---------- List view: toolbar and filters ---------- */
+  --toolbar-bg:        transparent;
+  --filter-include-fg: var(--c-success);
+  --filter-exclude-fg: var(--c-danger);
+
+  /* ---------- Pages: settings, logs, job queue ---------- */
+  --setting-divider:  color-mix(in srgb, var(--c-surface-3) 50%, transparent);
+  --setting-value-bg: var(--c-surface-2);
+  --log-debug-fg:     var(--c-success);
+  --log-info-fg:      var(--c-text-body);
+  --log-warning-fg:   var(--c-warning);
+  --log-error-fg:     var(--c-danger);
+  --job-running-fg:   var(--c-success);
+  --job-failed-fg:    var(--c-danger);
+  --job-ready-fg:     var(--c-warning);
+  --job-done-fg:      var(--c-text-muted);
+
+  /* ---------- Pages: video player (video.js) ---------- */
+  --player-fg:              #ffffff;
+  --player-accent:          var(--c-primary);
+  --player-accent-light:    var(--c-primary-light);
+  --player-track-bg:        rgb(255 255 255 / .25);
+  --player-buffer-bg:       rgb(255 255 255 / .4);
+  --player-menu-bg:         var(--c-surface-2);
+  --player-menu-fg:         var(--c-text-body);
+  --player-tip-bg:          var(--c-surface-2);
+  --player-tip-fg:          #ffffff;
+  --player-thumb-border:    #ffffff;
+  --player-marker-bg:       rgb(33 33 33 / .8);
+  --player-marker-range-bg: rgb(255 255 255 / .4);
+
+  /* ---------- Pages: timeline scrubber under the player ---------- */
+  --timeline-position-bg:     var(--c-primary-light);
+  --timeline-playhead-bg:     var(--c-primary);
+  --timeline-button-hover-bg: color-mix(in srgb, var(--c-text-body) 8%, transparent);
+
+  /* ---------- Pages: tagger rows. item (outer) -> result (inner) -> selected result ---------- */
+  --tagger-item-bg:         var(--c-card);
+  --tagger-result-bg:       var(--c-surface-2);
+  --tagger-result-hover-bg: transparent;
+  --tagger-selected-bg:     var(--c-surface-3);
+  --tagger-result-hover-fg: var(--c-primary);
+  --tagger-dim-fg:          var(--c-text-muted);
+  --tagger-divider:         var(--c-border);
+  --tagger-warning-bg:      var(--c-warning);
+  --tagger-danger-bg:       var(--c-danger);
+
+  /* ---------- Icons outside buttons: --icon-<data-icon>. An icon with no token keeps its inherited color. ---------- */
+  --icon-trash-can:            var(--c-danger-light);
+  --icon-triangle-exclamation: var(--c-danger-light);
+  --icon-check:                var(--c-success-light);
+	--icon-pencil:							 var(--c-primary);
+
+  /* ---------- UNUSED: not referenced anywhere in this file. Safe to delete, or keep for later ---------- */
+  --menu-item-disabled-fg:   var(--c-text-disabled);
+  --modal-lighter-bg:        var(--c-surface-3);
+  --card-title-fg:           var(--c-text-body);
+  --media-card-bg:           var(--card-bg);
+  --media-card-hover-border: var(--c-surface-3);
+  --media-card-hover-shadow: var(--shadow-2);
+  --media-card-hover-lift:   -2px;
+  --media-card-pad:          var(--sp-3);
+  --media-overlay-bg:        rgb(0 0 0 / .65);  /* text drawn over thumbnails */
+  --media-overlay-fg:        #ffffff;
+  --media-overlay-radius:    var(--radius-sm);
+  --media-scrubber-track-bg: rgb(255 255 255 / .2);
+  --filter-divider:          color-mix(in srgb, var(--c-surface-1) 60%, transparent);
+  --player-scrim:            rgb(0 0 0 / .5);
+  --player-menu-hover-bg:    rgb(255 255 255 / .12);
+  --player-menu-selected-bg: var(--c-primary);
+  --player-menu-selected-fg: var(--c-text-btn);
+  --timeline-border:         var(--c-border);
+  --timeline-bg:             var(--c-surface-3);
+  --timeline-tag-bg:         #000000;
+  --timeline-tag-hover-bg:   var(--c-surface-3);
+  --timeline-tag-fg:         #ffffff;
+  --tagger-header-fg:        var(--c-text-body);
+  --icon-xmark:              var(--c-danger);
+	
+	/* --rating-color-2: #000000;
+	--rating-color-4: #ff8025;
+	--rating-color-6: #fff42e;
+	--rating-color-8: #9eff1f;
+	--rating-color-10: #19bd13;
+	--rating-color-12: #23ffcf;
+	--rating-color-14: #3180ff;
+	--rating-color-16: #9900ff;
+	--rating-color-18: #ff00c8;
+	--rating-color-20: #ff0000;
+	--rating-text-color-2: var(--rating-color-2);
+	--rating-text-color-4: var(--rating-color-4);
+	--rating-text-color-6: var(--rating-color-6);
+	--rating-text-color-8: var(--rating-color-8);
+	--rating-text-color-10: var(--rating-color-10);
+	--rating-text-color-12: var(--rating-color-12);
+	--rating-text-color-14: var(--rating-color-14);
+	--rating-text-color-16: var(--rating-color-16);
+	--rating-text-color-18: var(--rating-color-18);
+	--rating-text-color-20: var(--rating-color-20);
+	--rating-solidbg-color-2: var(--c-bg);
+	--rating-solidbg-color-4: var(--c-bg);
+	--rating-solidbg-color-6: var(--c-bg);
+	--rating-solidbg-color-8: var(--c-bg);
+	--rating-solidbg-color-10: var(--c-bg);
+	--rating-solidbg-color-12: var(--c-bg);
+	--rating-solidbg-color-14: var(--c-bg);
+	--rating-solidbg-color-16: var(--c-bg);
+	--rating-solidbg-color-18: var(--c-bg);
+	--rating-solidbg-color-20: var(--c-bg);
+	
+	--performer-bg-top: #bdbdbd;
+  --performer-bg-bottom: var(--c-card); */
+}
+
+
+/* =============================================================================
+   2. BASE
+   ============================================================================= */
+
+body {
+  background-color: var(--c-bg);
+  color: var(--c-text-body);
+  font-family: var(--font-sans);
+}
+.bg-secondary { background-color: var(--input-dark-bg) !important; }  /* Bootstrap's utility is !important too. Required change for dropdowns; forms can just use !important on their selector. See the sections below */
+.text-muted   { color: var(--c-text-muted) !important; }
+::selection   { background: color-mix(in srgb, var(--c-tag-chips) 90%, transparent); }
+a       { color: var(--c-primary-02); transition: var(--transition-colors); }
+a:hover { color: var(--c-primary-light); text-decoration: none; }
+* {
+  scrollbar-color: var(--c-primary) var(--c-surface-1);
+  scrollbar-width: thin;
+}
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 { color: var(--c-text-title) !important; font-weight: var(--fw-bold); }
+
+
+/* =============================================================================
+   3. BUTTONS: the variant factory
+   Two steps decide a button's look.
+
+   1. FACTORY (3.1): "which colors does this element get?"
+      Rules that only set SLOTS (custom properties named --_bg, --_fg, ...).
+      A slot is a variable on the element. Setting one changes nothing visually.
+   2. CONSUMERS (3.2): "how are those colors applied in each state?"
+      Rules that READ the slots and set real properties, once per state.
+
+   To recolor something, change slots. Every state follows.
+
+   SLOTS
+     --_bg  --_fg                   rest background / text (also the rest border)
+     --_hover-bg  --_hover-fg       hover and pressed
+     --_hover-border                hover / pressed / focus border
+     --_focus-fg                    focus text
+     --_active-fg                   current item in nav links, tabs, pills
+     --_ring                        box-shadow on pressed / focus
+     --_icon  --_hover-icon         svg color inside a button (optional)
+     --_fw                          font-weight (set but not read right now)
+     --_c                           status tint for badges and alerts (7.1)
+     --_mode-*, --_page-bar-*, --_scroll-duration   local to one feature
+
+   WHAT BREAKS WHEN YOU REARRANGE
+     (a) SPECIFICITY decides who owns the slots when two factory rules match one
+         element. The :not() lists on .btn-success and .btn-danger count as their
+         most specific argument (.mr-2.py-0.btn.btn-danger = 4 classes), so those
+         two are (0,5,0) while .btn-primary and .btn-secondary are (0,1,0).
+         A region override for a danger/success button must reach that strength.
+     (b) SOURCE ORDER in 3.2 breaks ties: rest -> hover -> active -> focus -> disabled.
+     (c) A region should set slots. Setting real properties there means
+         out-ranking the consumers of every state.
+   The :not() lists exclude Stash's small inline add/remove buttons from theming.
+   To exclude another button, add it to the factory list AND to every consumer
+   list (they must stay identical).
+   ============================================================================= */
+
+
+/* ---------- 3.1 FACTORY: sets slots only ---------- */
+
+/* primary. The two ID selectors give those secondary buttons PRIMARY slots. */
+.btn-primary,
+#configuration-tabs-tabpane-system .btn-secondary,
+#tasks-panel .btn-secondary {
+  --_bg:           var(--btn-primary-bg);
+  --_hover-bg:     var(--btn-primary-hover-bg);
+  --_fg:           var(--btn-primary-fg);
+  --_hover-fg:     var(--btn-primary-hover-fg);
+  --_focus-fg:     var(--btn-primary-focus-fg);
+  --_hover-border: var(--btn-primary-hover-border);
+  --_ring:         var(--btn-primary-focus-ring);
+}
+
+/* secondary */
+.btn-secondary {
+  --_bg:           var(--btn-secondary-bg);
+  --_hover-bg:     var(--btn-secondary-hover-bg);
+  --_fg:           var(--btn-secondary-fg);
+  --_hover-fg:     var(--btn-secondary-hover-fg);
+  --_focus-fg:     var(--btn-secondary-focus-fg);
+  --_hover-border: var(--btn-secondary-hover-border);
+  --_ring:         var(--btn-secondary-focus-ring);
+}
+
+/* success */
+.btn-success:not(.btn-success.btn-sm, .mr-2.py-0.btn.btn-success, .custom-fields-add.btn.btn-success) {
+  --_bg:           var(--btn-success-bg);
+  --_hover-bg:     var(--btn-success-hover-bg);
+  --_fg:           var(--btn-success-fg);
+  --_hover-fg:     var(--btn-success-hover-fg);
+  --_focus-fg:     var(--btn-success-focus-fg);
+  --_hover-border: var(--btn-success-hover-border);
+  --_ring:         var(--btn-success-focus-ring);
+}
+
+/* danger */
+.btn-danger:not(.btn-danger.btn-sm, .mr-2.py-0.btn.btn-danger, .custom-fields-remove.btn.btn-danger) {
+  --_bg:           var(--btn-danger-bg);
+  --_hover-bg:     var(--btn-danger-hover-bg);
+  --_fg:           var(--btn-danger-fg);
+  --_hover-fg:     var(--btn-danger-hover-fg);
+  --_focus-fg:     var(--btn-danger-focus-fg);
+  --_hover-border: var(--btn-danger-hover-border);
+  --_ring:         var(--btn-danger-focus-ring);
+}
+
+.filtered-list-toolbar.btn-toolbar .btn {
+  --_bg:           var(--btn-toolbar-bg);
+  --_hover-bg:     var(--btn-toolbar-hover-bg);
+  --_fg:           var(--btn-toolbar-fg);
+  --_hover-fg:     var(--btn-toolbar-hover-fg);
+  --_focus-fg:     var(--btn-toolbar-focus-fg);
+  --_hover-border: var(--btn-toolbar-hover-border);
+  --_ring:         var(--btn-toolbar-focus-ring);
+  --_active-fg:    var(--btn-toolbar-active-fg);
+}
+
+.top-nav.navbar .navbar-nav .nav-link .minimal.btn  {
+  --_bg:           var(--nav-top-bg);
+  --_hover-bg:     var(--nav-top-hover-bg);
+  --_fg:           var(--nav-top-fg);
+  --_hover-fg:     var(--nav-top-hover-fg);
+  --_focus-fg:     var(--nav-top-focus-fg);
+  --_active-fg:    var(--nav-top-active-fg);
+  --_ring:         var(--focus-ring);
+}
+.nav-tabs .nav-link {
+  --_bg:           var(--nav-tabs-bg);
+  --_hover-bg:     var(--nav-tabs-hover-bg);
+  --_fg:           var(--nav-tabs-fg);
+  --_hover-fg:     var(--nav-tabs-hover-fg);
+  --_focus-fg:     var(--nav-tabs-focus-fg);
+  --_active-fg:    var(--nav-tabs-active-fg);
+  --_ring:         var(--focus-ring);
+}
+.nav-pills .nav-link {
+  --_bg:           var(--nav-pills-bg);
+  --_hover-bg:     var(--nav-pills-hover-bg);
+  --_fg:           var(--nav-pills-fg);
+  --_hover-fg:     var(--nav-pills-hover-fg);
+  --_focus-fg:     var(--nav-pills-focus-fg);
+  --_active-fg:    var(--nav-pills-active-fg);
+  --_ring:         var(--focus-ring);
+}
+
+
+/* ---------- 3.2 CONSUMERS: read slots, set real properties. One block per STATE ---------- */
+/* Order matters: rest -> hover -> active -> focus -> disabled. */
+
+/* Stash leaves focus on a button after a click; a ring then sits there until
+   the next click elsewhere. Only keyboard focus gets one. */
+.btn:focus:not(:focus-visible),
+.btn.focus:not(:focus-visible) {
+  background-color: var(--_hover-bg);
+  color: var(--_hover-fg);
+  border-color: var(--_hover-border, transparent);
+  box-shadow: none !important;
+}
+:focus-visible {outline: 0;}
+
+
+/* shape: every themed variant */
+.btn-primary,
+.btn-secondary ,
+.btn-danger:not(.btn-danger.btn-sm, .mr-2.py-0.btn.btn-danger, .custom-fields-remove.btn.btn-danger),
+.btn-success:not(.btn-success.btn-sm, .mr-2.py-0.btn.btn-success, .custom-fields-add.btn.btn-success),
+.filtered-list-toolbar.btn-toolbar .btn,
+/* .page-size-selector .btn-secondary, */
+.top-nav.navbar .navbar-nav .nav-link .minimal.btn,
+.nav-tabs .nav-link,
+.nav-pills .nav-link {
+  font-family: var(--font-sans);
+ font-weight: var(--_fw, var(--fw-bold));  /* --_fw is optional: regions set it to un-bold a button */
+/*   font-size: var(--fs-md); */
+  border-radius: var(--radius-md);
+  transition: var(--transition-colors);
+}
+
+/* rest */
+.btn-primary,
+#configuration-tabs-tabpane-system .btn-secondary,
+#tasks-panel .btn-secondary,
+.btn-secondary,
+.btn-danger:not(.btn-danger.btn-sm, .mr-2.py-0.btn.btn-danger, .custom-fields-remove.btn.btn-danger),
+.btn-success:not(.btn-success.btn-sm, .mr-2.py-0.btn.btn-success, .custom-fields-add.btn.btn-success),
+.filtered-list-toolbar.btn-toolbar .btn,
+.top-nav.navbar .navbar-nav .nav-link .minimal.btn,
+.page-size-selector .btn-secondary,
+.nav-tabs .nav-link,
+.nav-pills .nav-link {
+  background-color: var(--_bg);
+  border-color: var(--_bg);
+  color: var(--_fg);
+}
+
+/* hover */
+.btn-primary:hover,
+#configuration-tabs-tabpane-system .btn-secondary:hover,
+#tasks-panel .btn-secondary:hover,
+.btn.btn-secondary:hover,
+.btn.btn-danger:not(.btn-danger.btn-sm, .mr-2.py-0.btn.btn-danger, .custom-fields-remove.btn.btn-danger):hover,
+.btn.btn-success:not(.btn-success.btn-sm, .mr-2.py-0.btn.btn-success, .custom-fields-add.btn.btn-success):hover,
+.filtered-list-toolbar.btn-toolbar .btn:hover,
+.top-nav.navbar .navbar-nav .nav-link .minimal.btn:hover,
+.page-size-selector .btn-secondary:hover,
+.nav-tabs .nav-link:hover,
+.nav-pills .nav-link:hover {
+  background-color: var(--_hover-bg);
+  border-color: var(--_hover-border);
+  color: var(--_hover-fg);
+}
+
+/* active: pressed, or toggled with .active */
+.btn-primary:not(:disabled):not(.disabled):active,
+.btn-secondary:not(:disabled):not(.disabled):active,
+.btn.btn-success:not(.btn-success.btn-sm, .mr-2.py-0.btn.btn-success, .custom-fields-add.btn.btn-success):not(:disabled):not(.disabled):active,
+.btn-danger:not(.btn-danger.btn-sm, .mr-2.py-0.btn.btn-danger, .custom-fields-remove.btn.btn-danger):not(:disabled):not(.disabled):active,
+.filtered-list-toolbar.btn-toolbar .btn:not(:disabled):not(.disabled).active {
+  background-color: var(--_hover-bg);
+  border-color: var(--_hover-border);
+  color: var(--_hover-fg);
+  box-shadow: var(--_ring);
+}
+.top-nav.navbar .navbar-nav .nav-link.active .minimal.btn,
+.nav-tabs .nav-link.active,
+.nav-tabs .nav-link:focus.active,
+.nav-pills .nav-link.active {
+  color: var(--_active-fg);
+  background-color: var(--_hover-bg);
+}
+
+/* focus */
+.btn-primary:focus-visible,
+#configuration-tabs-tabpane-system .btn-secondary:focus-visible,
+#tasks-panel .btn-secondary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-success:not(.btn-success.btn-sm, .mr-2.py-0.btn.btn-success, .custom-fields-add.btn.btn-success):focus-visible,
+.btn-danger:not(.btn-danger.btn-sm, .mr-2.py-0.btn.btn-danger, .custom-fields-remove.btn.btn-danger):focus-visible,
+.filtered-list-toolbar.btn-toolbar .btn:focus-visible,
+.top-nav.navbar .navbar-nav .nav-link .minimal.btn:focus-visible,
+.nav-tabs .nav-link:focus-visible,
+.nav-pills .nav-link:focus-visible {
+  background-color: var(--_hover-bg);
+  color: var(--_fg);
+  border-color: var(--_hover-border);
+  box-shadow: var(--_ring);
+}
+.filtered-list-toolbar.btn-toolbar .btn:focus-visible {
+  background-color: var(--_bg);
+  color: var(--_focus-fg);
+  border-color: var(--_hover-border);
+  box-shadow: var(--_ring);
+}
+
+/* disabled */
+.btn-primary:disabled:hover,
+#configuration-tabs-tabpane-system .btn-secondary:disabled:hover,
+#tasks-panel .btn-secondary:disabled:hover,
+.btn-secondary:disabled:hover,
+.btn-success:not(.btn-success.btn-sm, .mr-2.py-0.btn.btn-success, .custom-fields-add.btn.btn-success):disabled:hover,
+.btn-danger:not(.btn-danger.btn-sm, .mr-2.py-0.btn.btn-danger, .custom-fields-remove.btn.btn-danger):disabled:hover,
+.btn-primary:disabled,
+#configuration-tabs-tabpane-system .btn-secondary:disabled,
+#tasks-panel .btn-secondary:disabled,
+.btn-secondary:disabled,
+.btn-success:not(.btn-success.btn-sm, .mr-2.py-0.btn.btn-success, .custom-fields-add.btn.btn-success):disabled,
+.btn-danger:not(.btn-danger.btn-sm, .mr-2.py-0.btn.btn-danger, .custom-fields-remove.btn.btn-danger):disabled,
+.filtered-list-toolbar.btn-toolbar .btn:disabled {
+  opacity: var(--opacity-disabled);
+  color: var(--c-text-btn-disabled);
+  background-color: var(--_bg);
+  border-color: var(--_bg);
+}
+
+
+/* ---------- 3.3 MINIMAL: buttons with no fill ---------- */
+
+/* primary/secondary buttons styled as minimal (slots) */
+.tag-item.badge.badge-secondary .btn.btn-secondary,
+.scrubber-button.btn.btn-primary,
+.scene-divider .btn.btn-primary,
+.gallery-divider .btn.btn-primary,
+#queue-viewer .btn.btn-primary {
+  --_bg:           transparent;
+  --_hover-bg:     transparent;
+  --_fg:           var(--c-text-minimal);
+  --_hover-fg:     var(--c-primary);
+  --_focus-fg:     var(--c-primary-light);
+  --_hover-border: transparent;
+  --_ring:           none;
+/*   --_fw:           var(--fw-normal); */
+}
+@media (min-width: 1200px) {
+  .scene-divider button,
+  .gallery-divider button {
+    color: var(--c-text-minimal)
+}
+}
+
+/* minimal buttons */
+.minimal.btn.btn-primary,
+.minimal.btn.btn-secondary,
+.btn.minimal,
+.btn.minimal:focus,
+.btn.minimal:not(:disabled):not(.disabled):active {
+  color: var(--c-text-minimal);
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  transition: var(--transition-colors);
+}
+
+.minimal.btn.btn-primary:hover,
+.minimal.btn.btn-secondary:hover,
+.minimal.dropdown-toggle.btn.btn-minimal:hover,
+body button.btn.minimal.btn-primary:hover,
+body button.btn.minimal.btn-secondary:hover {
+/*   background: rgba(230,228,217,.06); */
+	background: transparent;
+  color: var(--c-primary);
+}
+
+body button.collapse-button.btn.minimal.btn-primary:hover,
+body button.collapse-button.btn.minimal.btn-secondary:hover,
+body button.dropdown-item.btn.minimal.btn-primary:hover,
+body button.dropdown-item.btn.minimal.btn-secondary:hover {
+  background: transparent;
+  color: var(--c-primary);
+}
+
+.setting-section .setting-group .setting-group-collapse-button {
+  color: var(--c-text-minimal)
+}
+.input-group-append:has([title="Clear"]) button.minimal.btn.btn-secondary {
+  background-color: var(--input-light-bg);
+  border-radius: 0
+}
+.add-date-button.btn.btn-minimal.btn-sm:hover {
+  color: var(--c-success)
+}
+
+/* open dropdown toggles */
+/* open dropdown toggles keep their hover look while the menu is open */
+.show > .btn-primary.dropdown-toggle,
+.show > .btn-secondary.dropdown-toggle {
+  background-color: var(--_hover-bg);
+  border-color: var(--_hover-border);
+  color: var(--_hover-fg);
+}
+.show>.btn.minimal {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+
+/* ---------- 3.4 LINK buttons ---------- */
+/* Can be text (markers tab) or icons (scene tagger thumbnail sprites). */
+
+.btn-link {
+/*  font-size: var(--fs-md);  */
+/*  font-weight: var(--fw-bold);  */
+  box-shadow: none !important;
+  text-decoration: none !important;
+	transform: var(--transition-colors) !important;
+}
+.btn-link { 
+  color: var(--c-info);
+  background: none; border-color: transparent;
+}
+.btn-link:hover { 
+	color: var(--c-primary);
+  text-decoration: none;
+}
+
+
+/* ---------- 3.5 ICONS: inside and outside buttons ---------- */
+
+/* icons outside buttons: one line per icon, colors from the --icon-* tokens */
+svg[data-icon="trash-can"]:not(.btn *) { color: var(--icon-trash-can, inherit); }
+svg[data-icon="triangle-exclamation"]:not(.btn *)  { color: var(--icon-triangle-exclamation, inherit) !important }
+svg[data-icon="check"]:not(.btn *)  { color: var(--icon-check, inherit) !important }
+svg[data-icon="pencil"]:not(.btn *) { color: var(--icon-pencil, inherit); }
+
+/* icons inside buttons: follow the button unless a region sets --_icon / --_hover-icon */
+.btn svg.text-muted { /* performer image scraper */
+  color: var(--_icon, inherit) !important;
+}
+.btn svg {
+  color: var(--_icon, inherit);
+}
+:is(.btn:hover, .btn:focus, .btn.focus, .btn:active, .btn.active) svg {
+  color: var(--_hover-icon, var(--_icon, inherit));
+  transition: var(--transition-colors);
+}
+
+.btn:has(svg[data-icon="xmark"]) {
+  --_icon: var(--c-danger-light);
+  --_hover-icon: var(--c-danger);
+}
+.btn:has(svg[data-icon="chevron-right"]) {
+  --_icon: var(--c-text-minimal);
+  --_hover-icon: var(--c-primary-light);
+}
+.Lightbox .delete-button:has(svg[data-icon="trash"]),
+.fade.show.popover.bs-popover-top .btn:has(svg[data-icon="trash-can"]) /* set image menu */{
+  --_icon: var(--c-danger-light);
+  --_hover-icon: var(--c-danger);
+}
+#batch-result-toggle-off.btn:has(svg[data-icon="times"]) {  /* older version of xmark */
+  --_icon: var(--c-text-btn);
+  --_hover-icon: var(--c-danger-light);
+}
+#batch-result-toggle-on.btn:has(svg[data-icon="check"]),
+#select_page_popover .btn:has(svg[data-icon="check"]) {
+  --_icon: var(--c-text-btn);
+  --_hover-icon: var(--c-success-light);
+}
+.modal.show .btn:has(svg[data-icon="check"]) {
+  --_icon: var(--c-text-btn);
+  --_hover-icon: var(--c-success-light);
+}
+.modal-dialog .input-group-append .btn-secondary:has(svg[data-icon="plus"]) {    /* selective scan */
+  --_icon: var(--c-success-light);
+  --_hover-icon: var(--c-success);
+}
+
+
+/* ---------- 3.6 SPECIAL buttons: organized, favorite ---------- */
+
+/* ---- Organized ---- */
+button.minimal.btn.btn-primary svg.fa-box.fa-icon path,           /* on cards */
+button.minimal.organized-button.organized.btn.btn-secondary {     /* on detail pages */
+  color: var(--c-primary) !important;
+  transition: color var(--ease);
+}
+button.minimal.organized-button.organized.btn.btn-secondary:hover { color: var(--c-primary-light) !important; }
+
+/* ---- Favorite ---- */
+.minimal.favorite.btn.btn-primary,
+.minimal.not-favorite.btn.btn-primary {
+  background: none !important
+}
+.minimal.favorite.btn.btn-primary { color: var(--c-primary) !important; }
+.minimal.favorite.btn.btn-primary:hover { color: var(--c-primary-light) !important; }
+.minimal.not-favorite.btn.btn-primary:hover { color: var(--c-primary) !important; }
+.card .minimal.favorite.btn.btn-primary {
+  opacity: 0;
+  transition: var(--transition-colors) !important;
+}
+.minimal.not-favorite.btn.btn-primary { transition: var(--transition-colors) !important; }
+.card:hover .minimal:is(.favorite, .not-favorite).btn.btn-primary { opacity: 1; }
+
+
+/* =============================================================================
+   4. NAVIGATION: tabs, pills, navbar
+   Link colors come from the nav slots in 3.1 (nav-tabs / nav-pills / nav-top).
+   The underline and layout are here.
+   ============================================================================= */
+
+/* ---------- 4.1 Tabs and pills ---------- */
+
+/* tabs: underline style */
+.nav-tabs .nav-link {
+  border-bottom: var(--nav-tabs-indicator-size) solid transparent;
+  border-radius: 0;
+}
+.nav-tabs .nav-link:hover {
+  border-bottom-color: transparent !important;
+}
+.nav-tabs .nav-link:focus.active,
+.nav-tabs .nav-link.active {
+  border-bottom-color: var(--nav-tabs-indicator) !important;
+}
+.nav-tabs .nav-link.active:hover {
+  border-bottom-color: var(--nav-tabs-hover-indicator) !important;
+}
+.nav-tabs .nav-link:focus {
+  border-bottom-color: transparent;
+}
+
+.nav-tabs .nav-link,
+.nav-pills .nav-link {
+  --_fw:
+}
+
+/* ---------- 4.2 Navbar ---------- */
+
+/* Bootstrap's .bg-dark is !important, so the background needs it too.
+   NOTE: plain .bg-dark matches every element with that class, not only the navbar. */
+.top-nav,
+.bg-dark {
+  background-color: var(--nav-top-bar-bg) !important;
+}
+.top-nav.navbar .navbar-nav .nav-link .minimal.btn {
+  font-weight: bold;
+}
+.top-nav .nav-link {
+  border-bottom: var(--nav-top-indicator-size) solid transparent;
+  transition: var(--transition-colors);
+}
+.top-nav .nav-link.active {
+  border-bottom-color: var(--nav-top-indicator);
+}
+.top-nav .nav-link.active:hover {
+  border-bottom-color: var(--nav-top-hover-indicator);
+}
+.top-nav.navbar .navbar-brand .brand-link {
+  font-weight: var(--fw-normal);
+}
+.top-nav .donate.minimal {
+  display: none;
+}
+/* nav order */
+.nav-link[data-rb-event-key="/groups"]     { order: -7; }
+.nav-link[data-rb-event-key="/scenes"]     { order: -6; }
+.nav-link[data-rb-event-key="/performers"] { order: -5; }
+.nav-link[data-rb-event-key="/galleries"]  { order: -4; }
+.nav-link[data-rb-event-key="/studios"]    { order: -3; }
+.nav-link[data-rb-event-key="/tags"]       { order: -2; }
+.nav-link[data-rb-event-key="/images"]     { order: -1; }
+
+
+/* =============================================================================
+   5. FORMS
+   ============================================================================= */
+
+/* ---------- 5.1 Text inputs, textarea, select ---------- */
+
+/* styled to match react dropdowns */ /* eg. Country select in performer edit / Language select in settings */
+select.form-control { box-shadow: none; }
+select.form-control:focus { box-shadow: var(--focus-ring-sm); }
+select.form-control,
+select.form-control:focus { background-color: var(--input-dark-bg); }
+select.form-control:hover {
+  box-shadow: var(--focus-ring-sm);
+  border-color: var(--input-hover-border);
+  cursor: pointer
+}
+
+.form-control,
+.dropdown-menu .clearable-input-group .clearable-text-field.form-control {  /* .dropdown-menu class catches form in "Scrape with..." */
+  background-color: var(--input-light-bg);
+  border: 0;
+  border-radius: var(--input-radius);
+  color: var(--input-fg);
+  box-shadow: none;
+  transition: var(--transition-colors);
+}
+.form-control:focus,
+.dropdown-menu .clearable-input-group .clearable-text-field.form-control:focus {
+  background-color: var(--input-light-bg);
+  color: var(--input-fg);
+  box-shadow: var(--focus-ring);
+}
+.form-control:disabled:hover,
+.form-control:disabled,
+.form-control[readonly] {
+  background-color: var(--input-disabled-bg);
+  color: var(--c-text-disabled);
+  opacity: var(--opacity-disabled);
+  box-shadow: none;
+  /* cursor: not-allowed; */
+}
+
+.btn-secondary.form-control:hover {
+  background-color: var(--input-light-bg);
+}
+.btn-secondary.search-input.form-control:not(.disabled):active {
+  box-shadow: var(--focus-ring);
+}
+select.btn-secondary.form-control:hover,
+select.btn-secondary.form-control {
+  background-color: var(--input-dark-bg);
+}
+select.btn-secondary.form-control,
+.btn-secondary.search-input.form-control {
+ font-weight: var(--fw-normal)
+}
+
+/* Intentionally not changing .bg-secondary's color globally to match "--input-light-bg" for testing purposes */
+.modal-content .bg-secondary.text-white.border-secondary.form-control, /* Save filter modal */
+.sidebar .bg-secondary.saved-filter-search-input.form-control,
+.saved-filter-list-menu .bg-secondary.form-control {
+  background-color: var(--input-light-bg) !important;
+}
+
+.input-group-text { /* "Query" label on scene tagger / id bg in other taggers */
+  box-shadow: none;
+  background: var(--input-dark-bg);
+  color: var(--c-text-body);
+  border: 0
+}
+
+.input-group-append { margin-left: 5px; }
+.form-control::placeholder { color: var(--input-placeholder-fg); opacity: .5; }
+
+/* ---------- 5.2 react-select ---------- */
+
+body .react-select__control {
+  background-color: var(--input-dark-bg);
+  border: 1px solid var(--input-dark-border);
+  border-radius: var(--input-radius);
+  box-shadow: none;
+  transition: var(--transition-colors);
+}
+body .search-result .react-select__control {  /* tagger */
+  background-color: var(--input-dark-bg) !important;
+}
+body .react-select__control:hover {
+  box-shadow: var(--focus-ring-sm);
+  border-color: var(--input-hover-border);
+}
+body .react-select__control:hover .react-select__dropdown-indicator {
+  color: var(--input-hover-fg);
+  transition: var(--transition-colors);
+}
+body .react-select__control--is-focused,
+body .react-select__control--is-focused:hover {
+  border-color: var(--input-focus-border);
+  box-shadow: var(--focus-ring-sm);
+}
+body .react-select__control--is-disabled {
+  background-color: var(--input-disabled-bg);
+}
+body .react-select__single-value,
+body .react-select__input-container {
+  color: var(--input-fg);
+}
+body .react-select__placeholder {
+  color: var(--input-placeholder-fg);
+}
+body .react-select__indicator {
+ color: var(--c-text-minimal);
+}
+body .react-select__indicator:hover {
+  color: var(--input-hover-fg);
+}
+body .react-select__indicator-separator {
+  background-color: var(--input-light-border);
+}
+.react-select__indicator.react-select__clear-indicator { color: var(--c-danger-light); }
+.react-select__indicator.react-select__clear-indicator:hover { color: var(--c-danger); }
+body .react-select__menu {
+  background-color: var(--input-dark-bg);
+  border: 1px solid var(--input-light-border);
+  border-radius: var(--input-radius);
+  box-shadow: var(--shadow-2);
+}
+body .react-select__option {
+  color: var(--c-text-body);
+  transition: var(--transition-colors);
+}
+body .react-select__option--is-focused {
+  color: var(--input-hover-fg) !important;
+  background-color: transparent !important;
+  transition: var(--transition-colors);
+}
+body .react-select__option--is-focused :is(.scene-select-date, .scene-select-studio, .gallery-select-date, .gallery-select-studio,
+  .group-select-date, .group-select-studio, .performer-select-birthdate) {
+  color: var(--input-hover-fg) !important;
+  background-color: transparent !important;
+  transition: var(--transition-colors) !important;
+}
+
+body .react-select__option--is-selected {
+  background-color: transparent;
+  color: var(--input-selected-fg) !important;
+}
+body .react-select__multi-value__label {
+  background-color: var(--c-tag-chips);
+  color: var(--c-bg);
+}
+body .react-select__multi-value__remove {
+  background-color: var(--c-tag-chips);
+  color: var(--c-danger);
+  transition: var(--transition-colors);
+}
+body .react-select__multi-value__remove:hover {
+  background-color: var(--c-danger-light);
+  color: #fff;
+}
+
+/* ---------- 5.3 Checks, radios, range ---------- */
+
+/* ---------- Checkboxes, radios, switches (custom-control) ---------- */
+.custom-control-label {
+  color: var(--c-text-body);
+}
+.custom-control-label::before {
+  background-color: var(--check-bg);
+  border: 1px solid var(--check-border);
+  box-shadow: none !important;
+  transition: var(--transition-colors);
+}
+
+.custom-control-input:checked~.custom-control-label::before,
+.custom-control-input:indeterminate~.custom-control-label::before {
+  background-color: var(--check-checked-bg);
+  border-color: var(--check-checked-bg);
+}
+
+.custom-control-input:focus:not(:checked)~.custom-control-label:before {
+  border-color: var(--check-border);
+}
+
+.custom-control-input:disabled~.custom-control-label {
+  color: var(--c-text-disabled);
+}
+.custom-control-input:disabled~.custom-control-label::before {
+  background-color: var(--input-disabled-bg);
+  opacity: .6;
+}
+
+/* ---------- Native checks (form-check-input) ---------- */
+.form-check-input { accent-color: var(--check-checked-bg); }  /* radio */
+input[type="checkbox"] { accent-color: var(--check-checked-bg); }  /* checkbox */
+
+/* ---------- Range ---------- */
+input[type="range"].zoom-slider::-moz-range-progress {
+  background: var(--range-progress-bg) !important;
+  height: 6px;
+  border-radius: 3px;
+}
+input[type="range"].zoom-slider::-moz-range-track {
+  background: var(--range-track-bg) !important;
+  height: 6px;
+  border-radius: 3px;
+}
+input[type="range"].zoom-slider::-webkit-slider-runnable-track {
+  background: var(--range-track-bg) !important;
+  height: 6px;
+  border-radius: 3px;
+}
+input[type="range"].zoom-slider::-moz-range-thumb,
+input[type="range"].zoom-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: var(--range-thumb-bg);
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+}
+/* double range sliders in sidebar */
+input[type="range"]::-moz-range-track {
+  background: var(--range-track-bg);
+}
+input[type="range"]::-moz-range-thumb {
+  background: var(--range-thumb-bg);
+}
+
+/* ---------- 5.4 Date picker ---------- */
+
+/* Date picker (all inside #date-picker-portal unless noted) */
+.react-datepicker__input-container.btn.btn-secondary:not(:disabled):not(.disabled):is(.active, :active),
+.react-datepicker__input-container button.btn.btn-secondary:focus { color: var(--c-primary); background-color: var(--c-surface-1); }
+div.react-datepicker__tab-loop div.react-datepicker-popper div div.react-datepicker { border-color: var(--c-surface-1); background-color: var(--c-surface-1); }
+#date-picker-portal :is(.react-datepicker__header--has-time-select, .react-datepicker__header--time, .react-datepicker-time__header) { background-color: var(--c-surface-1); }
+.react-datepicker__month-container,
+.react-datepicker__time-box,
+div.react-datepicker .react-datepicker__header,
+div.react-datepicker__month-dropdown-container.react-datepicker__month-dropdown-container--scroll div.react-datepicker__month-dropdown,
+div.react-datepicker__year-dropdown.react-datepicker__year-dropdown--scrollable { background-color: var(--c-card); }
+#date-picker-portal .react-datepicker__day--today { color: var(--c-primary-light); }
+#date-picker-portal .react-datepicker__day--today:hover { color: inherit}
+#date-picker-portal :is(.react-datepicker__day, .react-datepicker__time-list-item):hover { background-color: var(--c-primary-light); }
+#date-picker-portal .react-datepicker__day--disabled:hover { background-color: transparent; }
+#date-picker-portal :is(.react-datepicker__time-list-item--selected, .react-datepicker__day--selected, .react-datepicker__day--keyboard-selected) {
+  background-color: var(--c-primary);
+  color: var(--c-text-btn) !important;
+}
+.react-datepicker__year-option--selected,
+.react-datepicker__month-option--selected,
+.react-datepicker__month-year-option--selected { color: var(--c-primary); }
+
+
+/* =============================================================================
+   6. OVERLAYS
+   ============================================================================= */
+
+/* ---------- 6.1 Dropdowns ---------- */
+
+div.dropdown-menu {
+  background: var(--overlay-bg);
+  border-radius: var(--overlay-radius);
+}
+.minimal.dropdown-item.btn.btn-primary:hover,
+div.dropdown-menu .dropdown-item:hover {
+  background-color:transparent;
+  color: var(--menu-item-hover-fg);
+}
+
+.saved-filter-list .dropdown-item-container .dropdown-item,
+div.dropdown-menu .dropdown-item {
+  color: var(--c-text-body)
+}
+div .dropdown-item.active {
+  background-color: transparent;
+  color: var(--menu-item-hover-fg);
+}
+
+a.bg-secondary.text-white.dropdown-item {
+  color: var(--menu-item-fg) !important;
+  transition: var(--transition-colors);
+}
+a.bg-secondary.text-white.dropdown-item:hover,
+a.bg-secondary.text-white.dropdown-item:focus {
+  background: var(--menu-item-hover-bg) !important;
+  color: var(--menu-item-hover-fg) !important;
+}
+a.bg-secondary.text-white.text-danger.dropdown-item {
+  color: var(--c-danger-light) !important;
+}
+a.bg-secondary.text-white.text-danger.dropdown-item:hover {
+  color: var(--c-danger) !important;
+}
+
+.scraper-menu .dropdown-menu .scraper-filter-container,
+.sort-by-select .dropdown-menu .sort-by-filter-container {
+  background-color: var(--overlay-bg);
+}
+.saved-filter-list .dropdown-item-container .dropdown-item:hover {
+  background-color: var(--menu-item-hover-bg);
+}
+
+/* ---------- 6.2 Modals ---------- */
+
+.modal-content {
+  border: 1px solid var(--modal-light-bg);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  outline: 1px solid var(--overlay-border);
+}
+.modal-title,
+.modal-header {
+  background-color: var(--modal-header-bg);
+  border-color: var(--modal-divider);
+	align-items: center;
+}
+.edit-filter-dialog .modal-header div,
+.modal-header > span:nth-child(2) {		/* edit selected modal, regualr selector messes up "x" button */
+  font-weight: var(--fw-bold);
+	color: var(--c-text-title);
+	font-size: var(--fs-lg);
+}
+.modal-body,
+.modal-footer {
+  background-color: var(--modal-light-bg);
+  border-color: var(--modal-divider);
+  font-size: var(--fs-md);
+  color: var(--c-text-body)
+}
+.edit-filter-dialog .modal-header,
+.edit-filter-dialog .modal-footer,
+.edit-filter-dialog .modal-body {
+  background-color: var(--modal-dark-bg);
+}
+.edit-filter-dialog .modal-header {font-size: 21px;}
+
+/* close button */
+button.close {
+  color: var(--c-danger-light) !important;
+  opacity: 1;
+  text-shadow: none;
+  transition: var(--transition-colors);
+}
+button.close:hover:not(:disabled):not(.disabled) {
+  color: var(--c-danger) !important;
+  opacity: 1;
+}
+
+/* backdrop */
+.modal-backdrop {
+  background-color: var(--backdrop-bg);
+}
+.modal-backdrop.show {
+  opacity: var(--backdrop-opacity);
+}
+
+/* ---------- 6.3 Tooltips and popovers ---------- */
+
+/* .tooltip {
+  font-size: var(--fs-md);
+} */
+.tooltip.show {
+  opacity: 1;
+}
+.tooltip-inner {
+  background-color: var(--tooltip-bg);
+  border-radius: var(--tooltip-radius);
+  box-shadow: var(--overlay-shadow);
+  color: var(--tooltip-fg);
+}
+.bs-tooltip-top .arrow::before,
+.bs-tooltip-auto[x-placement^="top"] .arrow::before {
+  border-top-color: var(--tooltip-bg);
+}
+.bs-tooltip-bottom .arrow::before,
+.bs-tooltip-auto[x-placement^="bottom"] .arrow::before {
+  border-bottom-color: var(--tooltip-bg);
+}
+.bs-tooltip-left .arrow::before,
+.bs-tooltip-auto[x-placement^="left"] .arrow::before {
+  border-left-color: var(--tooltip-bg);
+}
+.bs-tooltip-right .arrow::before,
+.bs-tooltip-auto[x-placement^="right"] .arrow::before {
+  border-right-color: var(--tooltip-bg);
+}
+
+/* popovers */
+.popover {
+  background-color: var(--overlay-bg);
+  border: 1px solid var(--overlay-border);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  color: var(--c-text-body);
+}
+.popover-header {
+  background-color: var(--popover-header-bg);
+  border-bottom-color: var(--overlay-border);
+  border-radius: calc(var(--overlay-radius) - 1px) calc(var(--overlay-radius) - 1px) 0 0;
+  color: var(--c-text-body);
+}
+.popover-body {
+  color: var(--c-text-body);
+}
+
+.bs-popover-top>.arrow::before,
+.bs-popover-auto[x-placement^="top"]>.arrow::before {
+  border-top-color: var(--overlay-border);
+}
+.bs-popover-top>.arrow::after,
+.bs-popover-auto[x-placement^="top"]>.arrow::after {
+  border-top-color: var(--overlay-bg);
+}
+.bs-popover-bottom>.arrow::before,
+.bs-popover-auto[x-placement^="bottom"]>.arrow::before {
+  border-bottom-color: var(--overlay-border);
+}
+.bs-popover-bottom>.arrow::after,
+.bs-popover-auto[x-placement^="bottom"]>.arrow::after {
+  border-bottom-color: var(--overlay-bg);
+}
+.bs-popover-bottom .popover-header::before {
+  border-bottom-color: var(--popover-header-bg);
+}
+.bs-popover-left>.arrow::before,
+.bs-popover-auto[x-placement^="left"]>.arrow::before {
+  border-left-color: var(--overlay-border);
+}
+.bs-popover-left>.arrow::after,
+.bs-popover-auto[x-placement^="left"]>.arrow::after {
+  border-left-color: var(--overlay-bg);
+}
+.bs-popover-right>.arrow::before,
+.bs-popover-auto[x-placement^="right"]>.arrow::before {
+  border-right-color: var(--overlay-border);
+}
+.bs-popover-right>.arrow::after,
+.bs-popover-auto[x-placement^="right"]>.arrow::after {
+  border-right-color: var(--overlay-bg);
+}
+
+/* ---------- 6.4 Alerts and toasts ---------- */
+
+/* alerts use the same --_c tint factory as badges */
+
+.alert {
+  border-radius: var(--radius-md);
+  transition: var(--transition-colors);
+}
+.alert-primary { --_c: var(--c-primary); }
+.alert-secondary { --_c: var(--c-text-muted); }
+.alert-success { --_c: var(--c-success); }
+.alert-warning { --_c: var(--c-warning); }
+.alert-danger { --_c: var(--c-danger); }
+.alert-info { --_c: var(--c-info); }
+.alert-light { --_c: var(--c-text-body); }
+.alert-dark { --_c: var(--c-text-disabled); }
+
+.alert:is(.alert-primary, .alert-secondary, .alert-success, .alert-warning,
+  .alert-danger, .alert-info, .alert-light, .alert-dark) {
+  background-color: color-mix(in srgb, var(--_c) var(--tint-bg), var(--c-bg));
+  border-color: color-mix(in srgb, var(--_c) var(--tint-border), transparent);
+  color: var(--c-text-body);
+}
+.alert .alert-link { color: var(--_c); }
+.alert .close { color: var(--c-text-muted); }
+
+/* toasts: every toast uses --toast-bg, whatever its type */
+.toast-container {
+  position: fixed;
+  right: 2rem;
+  bottom: 1rem;
+  top: initial;
+  left: initial;
+}
+.toast {
+  background-color: var(--toast-bg) !important;
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  color: var(--c-text-body);
+}
+.toast-header {
+  color: var(--c-bg) !important;
+/*   font-weight: var(--fw-bold); */
+}
+.toast-body {
+  color: var(--c-text-body);
+}
+
+
+/* =============================================================================
+   7. CONTENT
+   ============================================================================= */
+
+/* ---------- 7.1 Badges ---------- */
+
+/* same idea as the button factory: each variant sets --_c, the tints follow */
+
+.badge { transition: var(--transition-colors);}
+.badge-pill { border-radius: 999px;}
+
+.badge-primary { --_c: var(--c-primary); }
+/* .badge-secondary { --_c: var(--c-tag-chips); } */
+.tag-item.badge-secondary { --_c: transparent; }
+.badge-pill { --_c: var(--c-info); }
+.badge-success { --_c: var(--c-success); }
+.badge-warning { --_c: var(--c-warning); }
+.badge-danger { --_c: var(--c-danger); }
+.badge-info { --_c: var(--c-info); }
+.badge-light { --_c: var(--c-text-body); }
+.badge-dark { --_c: var(--c-text-disabled); }
+
+.badge:is(.badge-primary, /*.badge-secondary,*/ .badge-pill, .tag-item.badge-secondary, .badge-success, .badge-warning,
+  .badge-danger, .badge-info, .badge-light, .badge-dark) {
+  background-color: color-mix(in srgb, var(--_c) var(--tint-bg), transparent);
+  border: 1px solid color-mix(in srgb, var(--_c) var(--tint-border), transparent);
+  color: var(--c-text-muted);
+}
+
+.badge:hover {
+	color: var(--c-primary-light);
+  filter: brightness(1.15);
+  text-decoration: none;
+}
+
+.tag-item.badge.badge-secondary {
+/*   padding: .4em .6em .45em .6em; */
+  font-weight: var(--fw-bold);
+/*   font-size: 12px;
+  border-radius: .25rem; */
+}
+.tag-item.tag-link.badge.badge-secondary {
+  opacity: .9;
+}
+.tag-item.tag-link.badge.badge-secondary:hover {
+  opacity: 1;
+}
+
+/* ---------- 7.2 Tables ---------- */
+
+.table-striped tr:nth-child(2n+1) td,
+.table {
+  background-color: var(--table-bg);
+  color: var(--table-fg);
+}
+.table thead th {
+  background-color: var(--table-head-bg);
+  border-bottom: 2px solid var(--table-border);
+  color: var(--table-head-fg);
+/*   font-size: var(--fs-md); */
+/*   font-weight: var(--fw-bold); */
+}
+.scraper-table tr:nth-child(odd),
+.markdown table tbody tr:nth-child(odd),
+.table-striped tbody tr:nth-of-type(odd) {
+  background-color: var(--table-stripe-odd-bg);
+}
+.scraper-table tr:nth-child(even),
+.markdown table tbody tr:nth-child(even),
+.table-striped tbody tr:nth-of-type(even) {
+  background-color: var(--table-stripe-even-bg);
+}
+
+/* .table.table-striped.table-bordered label { color: unset; } */
+.table.table-striped.table-bordered label { color: cyan !important; }
+
+/* list view: column-select icon and menu labels (hashed classes are in section 11) */
+.svg-inline--fa.fa-table-columns.fa-icon.column-select:hover {
+  color: var(--c-primary);
+  transition: var(--transition-colors);
+}
+
+/* ---------- 7.3 Cards ---------- */
+
+/* Generic Bootstrap cards only. Stash's scene/performer/tag cards are separate (see section 9). */
+
+.card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  color: var(--c-text-body);
+  transition: var(--transition-colors);
+}
+.card-header,
+.card-footer {
+  background-color: var(--card-header-bg) !important;
+  border-color: var(--card-border) !important;
+}
+.card-header { border-radius: var(--card-radius) var(--card-radius) 0 0; }
+.card-footer { border-radius: 0 0 var(--card-radius) var(--card-radius); }
+.card-body {
+  background-color: var(--card-bg) !important;
+}
+.card-subtitle,
+.card-text.text-muted { color: var(--card-meta-fg) !important; }
+
+/* ---------- 7.4 Progress ---------- */
+
+.progress {
+  background-color: var(--progress-track-bg);
+  border-radius: 999px;
+  height: var(--progress-height);
+}
+.progress-bar {
+  background-color: var(--progress-bar-bg);
+  transition: width var(--dur-med) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+
+/* =============================================================================
+   8. LIST VIEW
+   Selectors from Stash's List/styles.scss. Toolbar button colors are slots (3.1).
+   ============================================================================= */
+
+/* ---------- 8.1 Toolbar ---------- */
+
+.filtered-list-toolbar { background-color: var(--toolbar-bg); }
+.filtered-list-toolbar .clearable-text-field.form-control { background: var(--input-dark-bg); width: 400px; }
+
+.page-size-selector .btn-secondary,
+.filtered-list-toolbar.has-selection.btn-toolbar .btn.btn-danger,
+.filtered-list-toolbar.btn-toolbar .btn {
+  border-radius: 0px ;
+  --_fw:
+}
+/* saved filters */
+.saved-filter-list-menu .input-group{
+  margin-left: .5rem;
+  width: 96%;
+}
+.filtered-list-toolbar select.btn-secondary.form-control:hover {
+  box-shadow: none
+}
+
+/* ---------- 8.2 Pagination ---------- */
+
+.pagination.btn-group .btn.btn-secondary { font-weight: var(--fw-normal) }
+.pagination.btn-group .dropdown-menu.show {	min-width: 6rem }
+
+.pagination-footer .pagination .btn,
+.pagination-index-container .pagination.btn-group .btn.btn-secondary {
+  --_bg: var(--btn-secondary-bg);
+  --_fg: var(--btn-secondary-fg);
+  --_hover-bg: var(--btn-secondary-hover-bg);
+  --_hover-border: var(--btn-secondary-hover-border);
+  --_hover-fg: var(--btn-secondary-hover-fg);
+}
+.pagination-footer .pagination .btn,
+.pagination-index-container .pagination.btn-group .btn.btn-secondary {
+  background-color: var(--_bg);
+  color: var(--_fg);
+  border: none;
+  margin: 0 ;
+  transition: var(--transition-colors);
+}
+.pagination-index-container .btn.active.btn-secondary:not(:disabled):not(.disabled),
+.pagination-footer .btn.active.btn-secondary:not(:disabled):not(.disabled),
+.pagination-footer .pagination .btn:hover,
+.pagination-index-container .pagination.btn-group .btn.btn-secondary:hover {
+  background-color: var(--_hover-bg);
+  color: var(--_hover-fg);
+}
+
+.pagination-footer .pagination .btn:disabled ,
+.pagination-index-container .pagination.btn-group .btn.btn-secondary:disabled:hover,
+.pagination-index-container .pagination.btn-group .btn.btn-secondary:disabled {
+  background: transparent !important;
+  color: var(--c-text-muted);
+}
+
+/* ---repositioning--- */
+@media (min-width: 992px) {
+.sidebar-pane-content,
+.item-list-container:has(> .filtered-list-toolbar) {
+  display: grid;
+  grid-template-columns: auto 1fr auto 1fr;
+  align-items: center;
+  align-content: start;
+  width: 100%;
+  min-width: 0;
+}
+
+/* default: every direct child is a full-width row in DOM order (tags, results, footer...) */
+.sidebar-pane-content > *,
+:where(.sidebar-pane-content, .item-list-container:has(> .filtered-list-toolbar)) > *{
+  grid-column: 1 / -1;
+}
+
+/* header row */
+.sidebar-toggle-button-container { grid-column: 1; grid-row: 1; }
+.filtered-list-toolbar { grid-column: 3; grid-row: 1; min-width: 0; }
+
+.pagination-index-container { display: contents; }
+.pagination-index-container > div:empty { display: none; }
+
+.pagination-index-container .paginationIndex {
+  grid-column: 2; grid-row: 1;
+  justify-self: start;
+  white-space: nowrap;
+  text-align: left;
+}
+.pagination-index-container .paginationIndex br { display: none; }
+
+.pagination-index-container .pagination {
+  grid-column: 4; grid-row: 1;
+  justify-self: end;
+}
+
+body:has(.sidebar-pane:not(.hide-sidebar)) .pagination-index-container .paginationIndex { visibility: hidden; }
+}
+
+
+/* Cobbled together, breaks easily at smaller scales. Must make plugin *//*
+@media (min-width: 992px) {
+  :has(> .filtered-list-toolbar ~ .pagination-index-container) {
+    position: relative;
+    --_page-bar-h: 2.5rem;
+    --_page-bar-side: 11rem;
+  }
+  .filtered-list-toolbar:has(~ .pagination-index-container) {
+    padding-inline: var(--_page-bar-side);
+    justify-content: center;
+    min-height: var(--_page-bar-h);
+  }
+  .filtered-list-toolbar ~ .pagination-index-container {
+    position: absolute;
+    top: 0;
+    left: 8rem;
+    right: 8rem;
+    height: var(--_page-bar-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .filtered-list-toolbar ~ .pagination-index-container > * { pointer-events: auto; margin: 0; }
+  .main.container-fluid:has(.detail-body) .filtered-list-toolbar ~ .pagination-index-container { margin-top: -.1rem; }
+  .filtered-list-toolbar ~ .pagination-index-container > .pagination { order: 1; margin-left: auto; }
+  .filtered-list-toolbar ~ .pagination-index-container > .paginationIndex { order: -1; margin-right: auto; text-align: left; }
+  .main.container-fluid:not(:has(.hide-sidebar)) .paginationIndex { opacity: 0; }
+  .gallery-container .paginationIndex { opacity: 1 !important; }
+  .gallery-container .sidebar-pane .paginationIndex { opacity: 0 !important; }
+  .gallery-container .pagination-index-container { left: 0; right: .5rem; top: 5px; }
+  .gallery-container .sidebar-pane .pagination-index-container { left: 8rem; right: 2rem; top: 0; }
+  .gallery-container .sidebar-pane:not(.hide-sidebar) > :nth-child(2) { margin-left: 0; }    "Add" in image list; unresolved when sidebar collapses 
+} */
+
+/* ---------- 8.3 Sidebar, filter lists, inline inputs ---------- */
+
+.sidebar-pane .sidebar {
+  background-color: var(--sidebar-bg);
+  border-color: var(--sidebar-border);
+}
+.sidebar .form-control {
+    width: 99% /* text inputs get focus ring cut off */
+}
+.sidebar-section {
+  border-color: var(--sidebar-border);
+}
+
+.sidebar-toggle-button.ignore-sidebar-outside-click.minimal.btn.btn-secondary {
+  background-color: var(--_bg) !important;
+  transition:  var(--transition-colors);
+}
+.sidebar-toggle-button.ignore-sidebar-outside-click.minimal.btn.btn-secondary:hover {
+  background-color: var(--c-surface-3) !important;
+  color: var(--c-primary);
+  opacity: 1;
+}
+
+:is(#group-page, #performer-page, #tag-page, #studio-page) .sidebar-pane .sidebar {
+  background-color: var(--c-bg);
+  padding-top: 1rem; /* vertically align wth toggle button/toolbar */
+}
+:is(#group-page, #performer-page, #tag-page, #studio-page) .sidebar-section,
+:is(#group-page, #performer-page, #tag-page, #studio-page) .sidebar-search-container {
+  padding-left: .1rem; /* text inputs get focus ring cut off */
+}
+
+
+/* sidebar and edit filter */
+:is(.selectable-filter ul, ul.selectable-list, .sidebar-list-filter ul, .folder-filter ul, .sidebar-saved-filter-list-container) :is(.selected-object, .excluded-object, .unselected-object, .saved-filter-item) a {
+  transition: var(--transition-colors);
+}
+:is(.selectable-filter ul, ul.selectable-list, .sidebar-list-filter ul, .folder-filter ul, .sidebar-saved-filter-list-container) :is(.selected-object, .excluded-object, .unselected-object, .saved-filter-item) a:is(:hover, :focus-visible) {
+  background-color: transparent;
+  color: var(--c-primary);
+}
+:is(.selectable-filter ul, ul.selectable-list, .sidebar-list-filter ul, .folder-filter ul) .include-button {
+  color: var(--filter-include-fg) !important;
+}
+:is(.selectable-filter ul, ul.selectable-list, .sidebar-list-filter ul, .folder-filter ul) .exclude-icon,
+:is(.selectable-filter ul, ul.selectable-list, .sidebar-list-filter ul, .folder-filter ul) .exclude-button-text {
+  color: var(--filter-exclude-fg) !important;
+}
+:is(.selectable-filter ul, ul.selectable-list, .sidebar-list-filter ul, .folder-filter ul) .object-count {
+  color: var(--c-text-muted);
+}
+
+/* Duration / age inline inputs */
+:is(.duration-label-input, .age-label-input) {
+  color: var(--c-text-body);
+  background: var(--input-light-bg);
+  transition: var(--transition-colors)
+}
+:is(.duration-label-input, .age-label-input):hover {
+  border-color: var(--input-hover-border);
+}
+:is(.duration-label-input, .age-label-input):focus {
+  border-color: var(--input-focus-border);
+  box-shadow: var(--focus-ring-sm)
+}
+
+/* ---------- 8.4 Filter chips (modifier options) ---------- */
+
+.modifier-option.btn-primary {
+  --_bg:           transparent;
+  --_fg:           var(--c-text-minimal);
+  --_hover-bg:     transparent;
+  --_hover-border: transparent;
+  --_hover-fg:     var(--c-primary);
+  --_focus-fg:     var(--c-primary-light);
+}
+.modifier-option.selected.btn-primary {
+  --_fg: var(--c-primary);
+}
+
+/* filter chips: consumers. Repeated here at higher specificity because
+   Stash's own .modifier-options .modifier-option rules would otherwise win. */
+.modifier-option.btn-primary,
+.modifier-option.selected.btn-primary {
+  background-color: var(--_bg);
+  border-color: var(--_bg);
+  color: var(--_fg);
+}
+.modifier-option.btn-primary:hover,
+.modifier-option.selected.btn-primary:hover {
+  background-color: var(--_hover-bg);
+  border-color: var(--_hover-border);
+  color: var(--_hover-fg);
+}
+.modifier-option.btn-primary:focus,
+.modifier-option.btn-primary.focus {
+  background: var(--_bg);
+  color: var(--_focus-fg);
+  box-shadow: none !important;
+  border-color: var(--_hover-border);
+}
+
+/* ---------- 8.5 Filter tags ---------- */
+
+.filter-tags .clear-all-button {
+  color: var(--c-danger);
+}
+.filter-tags .clear-all-button:hover {
+  color: var(--c-warning);
+}
+
+/* ---------- 8.6 Pins ---------- */
+
+.svg-inline--fa.fa-thumbtack.fa-icon {
+  color: var(--c-primary);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.svg-inline--fa.fa-thumbtack.fa-icon.tilted {
+  color: var(--c-primary-light);
+}
+:is(.pin-sort-by-button, button.pin-criterion-button).btn.btn-minimal:hover svg.fa-thumbtack.fa-icon {
+  color: var(--c-primary-light);
+  transform: rotate(45deg);
+}
+:is(.pin-sort-by-button, button.pin-criterion-button).btn.btn-minimal:hover svg.fa-thumbtack.fa-icon.tilted {
+  color: var(--c-primary);
+  transform: rotate(0deg);
+}
+
+/* ---------- 8.7 Edit-filter dialog ---------- */
+
+.edit-filter-dialog .modal-header,
+.edit-filter-dialog .modal-footer {
+  border: none
+}
+.pinned-criterion-divider {
+  background-color: var(--c-surface-1)
+}
+.edit-filter-dialog .filter-tags,
+.edit-filter-dialog .criterion-list .card {
+  background-color: var(--c-surface-1);
+  border: none;
+}
+.edit-filter-dialog .criterion-list .filter-item-header {
+  box-shadow: none !important;
+  border: none !important;
+  transition: var(--transition-colors);
+}
+.edit-filter-dialog .criterion-list .filter-item-header:focus,
+.edit-filter-dialog .criterion-list .filter-item-header:hover {
+  color: var(--c-primary);
+}
+
+/* ---------- 8.8 Edit-selected dialog ---------- */
+
+.selected-items-info {
+  border-color: var(--c-surface-2);
+}
+/* edit-selected dialog (multi-set). It keeps its own local variables
+   (--_mode-fg / --_mode-hover-bg / --_mode-active-bg) instead of the factory slots,
+   because its buttons have a toggled "mode" state the factory doesn't model */
+.multi-set > .button-group-above > .btn:nth-child(1) {
+  --_mode-fg:  var(--c-primary);
+  --_mode-hover-bg:  var(--c-primary-light);
+  --_mode-active-bg: var(--c-primary);
+}
+.multi-set > .button-group-above > .btn:nth-child(2) {
+  --_mode-fg:  var(--c-success);
+  --_mode-hover-bg:  var(--c-success-light);
+  --_mode-active-bg: var(--c-success);
+}
+.multi-set > .button-group-above > .btn:nth-child(3) {
+  --_mode-fg:  var(--c-danger);
+  --_mode-hover-bg:  var(--c-danger-light);
+  --_mode-active-bg: var(--c-danger);
+}
+.multi-set > .button-group-above > .btn {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--_mode-fg);
+}
+.multi-set > .button-group-above > .btn:hover {
+  background-color: var(--_mode-hover-bg);
+  color: var(--c-text-btn);
+}
+.multi-set > .button-group-above > .btn:focus {
+  background-color: var(--_mode-active-bg);
+  color: var(--c-text-btn);
+}
+.multi-set > .button-group-above > .btn.active,
+.multi-set > .button-group-above > .btn.active:focus,
+.multi-set > .button-group-above > .btn:not(:disabled):not(.disabled):active:focus {
+  background-color: var(--_mode-active-bg);
+  color: var(--c-text-btn);
+  box-shadow: none;
+}
+
+
+/* =============================================================================
+   9. MEDIA CARDS
+   ============================================================================= */
+
+/* ---------- 9.1 Card shell, overlays, per-type cards ---------- */
+/* Borders are controlled in Switcher. */
+
+/* Borders controlled in Switcher */
+body .performer-card,
+body .scene-marker-card,
+body .image-card,
+body .tag-card,
+body .studio-card,
+body .group-card,
+body .gallery-card,
+body .scene-card {
+  border-radius:0px;
+  border: 0px solid;
+  border-color: var(--media-card-border);
+  box-shadow: none;
+}
+
+/* .card-popovers .minimal.btn.btn-primary { font-weight: var(--fw-normal); } */
+.card-popovers.btn-group { filter:drop-shadow(1px 1px 1px black); }
+
+:is(.group-card, .performer-card, .studio-card, .tag-card) .btn-group  { opacity: 0; transition: var(--transition-colors) !important; }
+:is(.group-card, .performer-card, .studio-card, .tag-card):hover .btn-group { opacity: 1; }
+
+.card .card-check { transition: var(--transition-colors) !important; }
+.wall-item-check { transition: var(--transition-colors) !important; }
+
+/*remove tooltips from popover buttons*/
+html body div#scene-count-tooltip.fade.show.tooltip.bs-tooltip-bottom,
+html body div#group-count-tooltip.fade.show.tooltip.bs-tooltip-bottom,
+html body div#image-count-tooltip.fade.show.tooltip.bs-tooltip-bottom,
+html body div#gallery-count-tooltip.fade.show.tooltip.bs-tooltip-bottom,
+html body div#organised-tooltip.fade.show.tooltip.bs-tooltip-bottom,
+html body div#performer-count-tooltip.fade.show.tooltip.bs-tooltip-bottom {
+  display: none;
+}
+
+/* Scrubber */
+/*body .hover-scrubber .hover-scrubber-indicator{ background-color: var(--media-scrubber-track-bg); }*/
+.hover-scrubber .hover-scrubber-indicator .hover-scrubber-indicator-marker { background-color: var(--media-scrubber-indicator-bg); }
+
+.fileless.grid-card.card { background: var(--c-card); }
+.fileless .scene-card-preview-image { background-color: var(--c-danger); }
+.fileless .minimal.btn.btn-primary,
+.fileless .scene-card__date,
+.fileless .TruncatedText,
+.fileless .scene-card__details {
+  color: var(--c-danger-light)
+}
+.fileless .minimal.btn.btn-primary:hover,
+.fileless .TruncatedText:hover {
+  color: var(--c-danger);
+}
+
+/*Outline when selecting card*/
+.grid-card.card:has(input:checked) {
+  box-shadow: 0 0 2px 4px var(--c-primary);
+}
+
+/*Card titles Hover effect*/
+.card .card-section-title .TruncatedText {
+/*   font-weight: var(--fw-normal) !important; */
+  /*font-size: 17px;*/               /* !!!!!!!!!!!!!!!!!!!!!!!!!!!!!! cause of the popovers misalignnment !!!!!!!!!!!!!!!!!!!!!!!!!!!!!! */
+  transition: var(--transition-colors)
+}
+.card .card-section-title .TruncatedText:hover {
+  color: var(--c-primary);
+}
+
+.group-card__date,
+.gallery-card__date,
+.scene-card__date {
+  font-size: 12px;
+}
+.gallery-card__details,
+.scene-card__details {
+  margin-bottom: 0px
+}
+
+/*------------  Image Cards ------------ */
+.image-card .card-section-title {
+  display: none
+}
+
+/*-------------- Group card ----------------*/
+/* gradient + image boost on hover */
+.group-card .thumbnail-section::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 25%, rgba(0, 0, 0, 0.75));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1s ease;
+}
+.group-card:hover .thumbnail-section::after {
+  opacity: 1;
+}
+.group-card-image {
+  transition: 1s ease;
+}
+.group-card:hover .group-card-image {
+  filter: saturate(120%) brightness(120%);
+}
+
+.group-card.zoom-1.grid-card.card.lines-actual-1 hr,
+.group-card__date,
+.group-card__description { display: none; }
+/*Tidying up bottom of card*/
+.group-card .card-section { margin-bottom: -1.8rem }
+.group-card .card-section-title .TruncatedText { -webkit-line-clamp: var(--title-length, 1) !important; }
+/* tabs and group details */
+.scene-card .scene-group-scene-number { display: none; }
+.group-card .group-scene-number { display: none }
+.item-list-container .group-card .group-card-image {
+  max-height: 305px;
+  /*object-fit: cover; /* lose a bit off the edge on very few images */
+ }
+
+/*:is(.group-card, .performer-card) .thumbnail-section {
+  position: relative !important;
+}
+:is(.group-card, .performer-card) .card-popovers.btn-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: absolute;
+  gap: 6px;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+}
+
+.performer-card .card-popovers.btn-group { bottom: 45px; }
+.group-card .card-popovers.btn-group { bottom: 35px; }
+.group-card .card-popovers.btn-group,
+.performer-card .card-popovers.btn-group { bottom: 0px !important }*/ /* needed only because of plugin fuckup. moving the popovers both in SceneCard_StudioLogo
+                                                                       and performer card plugin */
+
+/*-------------- Performer card ----------------*/
+
+.performer-card__country-flag { opacity: 0; transition: var(--transition-colors); }
+ .performer-card:hover .performer-card__country-flag { opacity: 1 }
+.performer-card__age {display: none; }
+.performer-card .gender-icon { display: none; }
+.performer-card .card-section { padding: .5rem .1rem .1rem .5rem; }
+.performer-card .card-section { margin-bottom: -1.5rem; }
+.performer-tag-container .performer-disambiguation,
+.performer-card .performer-disambiguation { display: none; }
+.performer-card .card-controls { z-index: 101 }
+.performer-card .card-section-title .TruncatedText { transition: var(--transition-colors); }
+.performer-card:hover .card-section-title .TruncatedText:hover { color: var(--rating-color); }
+
+  /* Performer card background */
+/* --- Base overlay build --- */
+.performer-card .thumbnail-section {
+  position: relative;
+  z-index: 2;
+}
+.performer-card .thumbnail-section::before,
+.performer-card .thumbnail-section::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  display: block;
+  background-size: cover;
+  height: 100%;
+  width: 100%;
+}
+/* Base gradient background layer */
+.performer-card .thumbnail-section::before {
+  z-index: -101;
+  background: linear-gradient(0deg, var(--performer-bg-bottom) 10%, var(--performer-bg-top)) 100%;
+}
+/* Hover color overlay */
+.performer-card .thumbnail-section::after {
+  z-index: -100;
+  opacity: 0;
+  background: linear-gradient(0deg, var(--performer-bg-bottom) 10%, var(--rating-color)) 100%;
+  transition: opacity 1s ease-in-out;
+}
+/* Hover fade-in */
+.performer-card:hover .thumbnail-section::after { opacity: 1; }
+/*dark diffuse drop filter around performer image*/
+.performer-card-image { filter: drop-shadow(0px -15px 35px var(--c-card)); }
+
+/*background for react select list*/
+/* img.performer-select-image,
+/*.performer-select-image-link,*/
+  /*background for performer img scraper*/
+img.performer-image,
+img.performer-image {
+    background: linear-gradient(0deg, var(--performer-bg-bottom) 10%, var(--performer-bg-top)) 100%;
+}
+.tag-popover-card .performer-card .card-section {
+  background: var(--c-card);
+  margin-bottom: -5px;
+}
+
+/* ---------- 9.2 Ratings ---------- */
+/* Colors come from --rating-color-2 ... -20 in themes.json _global. */
+
+/* Card-level variables (also read by other snippets) */
+:is(.scene-card, .performer-card, .gallery-card, .group-card, .image-card) {
+  &:has(.rating-100-2) { --rating-color: var(--rating-color-2); --rating-text-color: var(--rating-text-color-2); --rating-solidbg-color: var(--rating-solidbg-color-2); }
+  &:has(.rating-100-4) { --rating-color: var(--rating-color-4); --rating-text-color: var(--rating-text-color-4); --rating-solidbg-color: var(--rating-solidbg-color-4); }
+  &:has(.rating-100-6) { --rating-color: var(--rating-color-6); --rating-text-color: var(--rating-text-color-6); --rating-solidbg-color: var(--rating-solidbg-color-6); }
+  &:has(.rating-100-8) { --rating-color: var(--rating-color-8); --rating-text-color: var(--rating-text-color-8); --rating-solidbg-color: var(--rating-solidbg-color-8); }
+  &:has(.rating-100-10) { --rating-color: var(--rating-color-10); --rating-text-color: var(--rating-text-color-10); --rating-solidbg-color: var(--rating-solidbg-color-10); }
+  &:has(.rating-100-12) { --rating-color: var(--rating-color-12); --rating-text-color: var(--rating-text-color-12); --rating-solidbg-color: var(--rating-solidbg-color-12); }
+  &:has(.rating-100-14) { --rating-color: var(--rating-color-14); --rating-text-color: var(--rating-text-color-14); --rating-solidbg-color: var(--rating-solidbg-color-14); }
+  &:has(.rating-100-16) { --rating-color: var(--rating-color-16); --rating-text-color: var(--rating-text-color-16); --rating-solidbg-color: var(--rating-solidbg-color-16); }
+  &:has(.rating-100-18) { --rating-color: var(--rating-color-18); --rating-text-color: var(--rating-text-color-18); --rating-solidbg-color: var(--rating-solidbg-color-18); }
+  &:has(.rating-100-20) { --rating-color: var(--rating-color-20); --rating-text-color: var(--rating-text-color-20); --rating-solidbg-color: var(--rating-solidbg-color-20); }
+}
+
+/* Banner label */
+.rating-banner       { --stars: ""; }
+.rating-100-2        { --stars: "★ 0.5"; }
+.rating-100-4        { --stars: "★ 1"; }
+.rating-100-6        { --stars: "★ 1.5"; }
+.rating-100-8        { --stars: "★ 2"; }
+.rating-100-10       { --stars: "★ 2.5"; }
+.rating-100-12       { --stars: "★ 3"; }
+.rating-100-14       { --stars: "★ 3.5"; }
+.rating-100-16       { --stars: "★ 4"; }
+.rating-100-18       { --stars: "★ 4.5"; }
+.rating-100-20       { --stars: "★ 5"; }
+
+.rating-banner {
+  color: transparent;
+  left: -68px;
+  padding: 2px 65px 4px;
+  transform: rotate(-36deg);
+  background: var(--rating-color);
+}
+:is(.scene-card, .gallery-card, .group-card, .image-card, .performer-card) .rating-banner::after {
+  content: var(--stars);
+  position: absolute;
+  color: var(--rating-solidbg-color);
+  left: 90px;                       /* half-star labels */
+}
+:is(.scene-card, .gallery-card, .group-card, .image-card .performer-card)
+  .rating-banner:is(.rating-100-4, .rating-100-8, .rating-100-12, .rating-100-16, .rating-100-20)::after {
+  left: 95px;                       /* whole-star labels */
+}
+
+
+/* Rating stars widget */
+.rating-stars :is(.set, .setting, .unset, .unsetting) { color: #fff; transition: none; }
+.rating-stars {
+  &:has([title="0.5"]) .set { color: var(--rating-color-2); }
+  &:has([title="1"])   .set { color: var(--rating-color-4); }
+  &:has([title="1.5"]) .set { color: var(--rating-color-6); }
+  &:has([title="2"])   .set { color: var(--rating-color-8); }
+  &:has([title="2.5"]) .set { color: var(--rating-color-10); }
+  &:has([title="3"])   .set { color: var(--rating-color-12); }
+  &:has([title="3.5"]) .set { color: var(--rating-color-14); }
+  &:has([title="4"])   .set { color: var(--rating-color-16); }
+  &:has([title="4.5"]) .set { color: var(--rating-color-18); }
+  &:has([title="5"])   .set { color: var(--rating-color-20); }
+}
+
+/* overrides minimal rules in factory / covers bases with svg transitions in factory */
+.rating-stars .minimal.star-fill-0.btn.btn-secondary,
+.rating-stars .minimal.star-fill-50.btn.btn-secondary,
+.rating-stars .minimal.star-fill-100.btn.btn-secondary {color: #fff !important; transition: none !important; }
+.rating-stars .minimal.star-fill-0.btn.btn-secondary,
+.rating-stars .minimal.star-fill-50.btn.btn-secondary,
+.rating-stars .minimal.star-fill-100.btn.btn-secondary:hover {color: #fff !important; transition: none !important; }
+.rating-stars .minimal.star-fill-0.btn.btn-secondary svg,
+.rating-stars .minimal.star-fill-50.btn.btn-secondary svg,
+.rating-stars .minimal.star-fill-100.btn.btn-secondary svg:hover { transition: none !important; }
+
+
+/* =============================================================================
+   10. PAGES
+   ============================================================================= */
+
+/* ---------- 10.1 Home page ---------- */
+
+.recommendations-container-edit :is(.recommendation-row, .recommendation-row-add) { background-color: var(--c-card); }
+:is(.scene-recommendations, .gallery-recommendations, .group-recommendations, .performer-recommendations, .studio-recommendations) {
+  --_scroll-duration: 2000s;
+  & .slick-track {
+    animation: scrollLeftToRight var(--_scroll-duration) linear infinite;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  & .slick-track:hover { animation-play-state: paused; }
+  & .slick-track:hover .card:not(:hover) { filter: blur(2px); }
+}
+.scene-recommendations { --_scroll-duration: 2500s; }
+@keyframes scrollLeftToRight {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-200%); }
+}
+.slick-dots { display: none !important; }
+.slick-arrow:is(.slick-prev, .slick-next) { display: none !important; width: 0 !important; margin: 0 !important; }
+@media (max-width: 767px) {
+  :is(.scene-recommendations, .gallery-recommendations, .group-recommendations, .performer-recommendations, .studio-recommendations) .slick-track {
+    animation: none;
+  }
+}
+
+/* ---------- 10.2 Detail pages ---------- */
+
+.main.container-fluid:has(.scene-tabs, .image-tabs, .gallery-tabs, #create-scene-page) {
+  background: linear-gradient(0deg, var(--c-bg) 0%, var(--c-surface-1) 100%);
+/*  background: linear-gradient(0deg, var(--c-bg) 0%, var(--c-card) 50%, var(--c-surface-1) 100%); */
+}
+.detail-body .nav.nav-tabs {
+	padding-bottom: 0px
+}
+.form-group.row .invalid-feedback.mt-n2 { margin-top: .5rem !important} /* "urls must be unique" feedback text */
+
+/* Queue viewer */
+#queue-viewer .current { background-color: transparent; }
+:is(#queue-viewer) .queue-scene-title, .queue-scene-studio, .queue-scene-performers, .queue-scene-date {
+  transition: color .3s ease-in-out, transform 2s ease !important;
+}
+#queue-viewer .my-2.current .queue-scene-title,
+#queue-viewer .my-2.current .queue-scene-studio,
+#queue-viewer .my-2.current .queue-scene-performers,
+#queue-viewer .my-2.current .queue-scene-date {
+  color: var(--c-primary-light);
+}
+#queue-viewer .my-2:hover .queue-scene-title,
+#queue-viewer .my-2:hover .queue-scene-studio,
+#queue-viewer .my-2:hover .queue-scene-performers,
+#queue-viewer .my-2:hover .queue-scene-date {
+  color: var(--c-primary);
+}
+
+/* Markers tab */
+.primary-card-body.card-body {
+  margin-top: -.5rem;
+  margin-bottom: -.5rem;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.primary-card h3 { font-size: 1.5rem; font-weight: 500; line-height: 1; z-index: 5; margin-bottom: 15px; }
+.primary-card-body.card-body div hr {
+  border-top: 1px solid var(--setting-divider);
+  margin: 10px -5px -5px -25px;
+}
+.primary-card-body.card-body .row { margin-left: -28px; margin-top: 5px; }
+.primary-card-body.card-body .align-items-center { margin-left: -15px }
+.primary-card .ml-auto.btn.btn-link { margin-left: 1px !important; font-weight: 500; font-size: 1rem; }
+.wall .wall-item { margin-bottom: 10px; }
+
+/* Scenes / Markers wall view */
+.wall-item-title { transition: var(--transition-colors); }
+:is(.scene-wall, .marker-wall) .wall-item-footer { margin-bottom: -10px; }
+:is(.scene-wall, .marker-wall) .wall-item-footer:hover .wall-item-title { text-decoration: none; color: var(--c-primary); }
+.wall .wall-item { margin-bottom: 10px; } /* markers tab */
+
+/* ------------  Scenes / Galleries / Images ------------  */
+.image-tabs, .tab-content, .gallery-tabs { scrollbar-width: none; }
+:is(.scene-tabs, .gallery-tabs, .image-tabs) .tab-content .row h6{ display: none; }      /* hides director, created/updated lines and labels */
+.row.justify-content-center:is(.scene-performers, .gallery-performers, .image-performers) { margin-top: 1rem; }
+.order-xl-first.order-last .resolution { margin-right: 1rem; }
+
+#create-scene-page .form-container.edit-buttons-container {
+  background: transparent;
+}
+
+@media (min-width: 1200px) { 
+
+  /* 1. Gallery + image sidebars scroll like scenes: header and tabs stay put, tab content scrolls */
+  .gallery-tabs,
+  .image-tabs {
+    display: flex;
+    flex-direction: column;
+  }
+  .gallery-tabs .tab-content,
+  .image-tabs .tab-content {
+    flex: 1 1 auto;
+    min-height: 15rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  /* 2. Edit + Queue: toolbar sits outside the scroll area, so there is no sticky bar to give a background */
+  :is(.scene-tabs, .gallery-tabs, .image-tabs)
+  .tab-content:has(> .tab-pane.active > :is(#scene-edit-details, #gallery-edit-details, #image-edit-details, #queue-viewer)) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+
+    & > .tab-pane.active {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+			margin-right: 1rem;
+    }
+
+    & > .tab-pane.active > :is(#scene-edit-details, #gallery-edit-details, #image-edit-details, #queue-viewer),
+    & form {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    /* toolbars: static, transparent */
+    & .edit-buttons-container,
+    & .queue-controls {
+      position: static;
+      background: none;
+      flex: 0 0 auto;
+    }
+
+    /* the only scroller */
+    & form > .form-container:not(.edit-buttons-container),
+    & #queue-content {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+  }
+
+  .queue-controls { margin-bottom: 15px; }
+	#scene-edit-details .scraper-group.btn-group,
+	#gallery-edit-details .edit-buttons-container.px-3.pt-3.row .dropdown-toggle.btn.btn-primary,
+	#image-edit-details .edit-buttons-container.px-3.pt-3.row .dropdown-toggle.btn.btn-primary { margin-right: 25px; }
+	
+}
+
+
+/* Wide scraper dialog */
+.modal-dialog.scrape-dialog.modal-lg { max-width: 1024px; }
+.modal-dialog.scrape-dialog.modal-lg .offset-lg-3 { margin-left: 15%; }
+.modal-dialog.scrape-dialog.modal-lg .col-lg-3 { flex: 0 0 15%; max-width: 15%; }
+.modal-dialog.scrape-dialog.modal-lg .col-lg-9 { flex: 0 0 85%; max-width: 85%; }
+
+body .scene-divider .btn.btn-primary,
+body .gallery-divider .btn.btn-primary { border: transparent !important
+}
+.count-button:hover,
+.count-button.increment-only.btn-group:hover button.minimal.count-icon.btn.btn-secondary { background: transparent; }
+.count-button.increment-only button.count-value:hover { color: var(--c-text-body) !important; }
+
+/*in scene details markers tab top input container gets box shadow cut off*/
+.scene-tabs .form-container.px-3 { padding-top: 3px !important }
+/* when there are both stashdb and porndb ids in scene/gallery edit */
+#scene-edit-details .row.no-gutters { padding:  5px 0 5px 0; }
+.stash-id-pill span { background: var(--c-primary); }
+.stash-id-pill a { background: transparent; }
+
+/* ------------ Groups / Performers / Studios / Tags ------------  */
+/* .detail-header h2 {font-size: 2.5rem;  font-weight: var(--fw-bold) } */
+.detail-header { background: var(--c-surface-1); }
+.detail-header.edit,
+.detail-body .nav.nav-tabs { border-color: var(--c-surface-1); }
+.sticky.detail-header { background-color: var(--c-surface-2); }
+.sticky.detail-header .sticky.detail-header-group :is(.group-name, .studio-name, .tag-name, .performer-name):hover { color: var(--c-primary); }
+
+/* Edit-button group position (auto-tag / submit buttons hidden) */
+.tag-head.col .details-edit.mb-2 .btn.btn-secondary,
+#studio-page.row .studio-head.col .details-edit div button.btn.btn-secondary,
+.performer-head.col .col .row.row-cols-8 .details-edit.mb-2 div button.btn:is(.btn-primary, .btn-secondary) { display: none; }
+.details-edit { position: absolute; top: 0; right: 0; }
+#performer-page.row .details-edit,
+.details-edit.col-xl-9:is(.mb-3, .mt-3) { position: relative; }  /* restore for performer page + movie/studio/performer edit */
+
+#group-edit #synopsis { min-height: 37ex; }
+
+#performer-page .full-width .detail-item { width: 50%; }
+#performer-page .detail-header-image button { padding: 0; border: 0; }
+#performer-page .detail-header-image img { margin-bottom: -1rem; transition: .25s ease-in-out; }
+#performer-scraper-popover.dropdown-menu.show { max-height: 850px; }
+
+.detail-body .custom-control-label { top: -2.35rem; right: 60rem; }   /* "Include sub-studio content" toggle */
+.detail-body .item-list-header { padding: 0; height: 0; }
+
+#tag-page .detail-header.full-width .detail-header-image,
+#studio-page .detail-header.full-width .detail-header-image {
+  height: 100%;
+}
+
+#tag-page.row .detail-header.collapsed .detail-container .detail-header-image .logo,
+#tag-page.row .detail-header .detail-container .detail-header-image .logo {
+  /*background: var(--c-card);*/
+  background: cyan;
+}
+#studio-page.row .detail-header.collapsed .detail-container .detail-header-image,
+#studio-page.row .detail-header .detail-container .detail-header-image {
+  /*background: var(--c-card);*/
+  background: cyan;
+}
+
+/* ---------- 10.3 Scene player: video.js skin and timeline scrubber ---------- */
+
+.video-js,
+.vjs-tech,
+.vjs-poster {
+  background-color: transparent;
+}
+.video-js { color: var(--player-fg); }
+.video-js .vjs-control-bar::before {
+  background: linear-gradient(0deg, var(--c-bg) 0%, transparent 100%);
+}
+.video-js .vjs-control:hover,
+.video-js .vjs-button:hover { color: var(--player-accent); }
+.video-js .vjs-button { transition: color var(--dur-fast) var(--ease); }
+
+/* ---------- Progress & volume ---------- */
+.video-js .vjs-slider { background-color: var(--player-track-bg); }
+.video-js .vjs-load-progress { background: var(--player-buffer-bg); }
+.video-js .vjs-load-progress div { background: var(--player-buffer-bg); }
+.video-js .vjs-play-progress,
+.video-js .vjs-volume-level { background-color: var(--player-accent-light); color: var(--player-accent); }
+
+/* Hover/time tooltips and the seek thumbnail */
+.video-js .vjs-time-tooltip,
+.video-js .vjs-mouse-display .vjs-time-tooltip {
+  background-color: var(--player-tip-bg);
+  color: var(--player-tip-fg);
+}
+.video-js .vjs-vtt-thumbnail-display { border-color: var(--player-thumb-border); }
+
+/* ---------- Menus (playback rate, quality/source, captions) ---------- */
+.video-js .vjs-menu-button-popup .vjs-menu .vjs-menu-content {
+  background-color: var(--player-menu-bg);
+  border-radius: var(--radius-md);
+  color: var(--player-menu-fg);
+}
+.vjs-playback-rate .vjs-menu { width: 70px }
+
+.video-js .vjs-menu li { color: var(--player-menu-fg); transition: var(--transition-colors); }
+.video-js .vjs-menu li:hover,
+.video-js .vjs-menu li:focus { background-color: transparent; color: var(--player-accent); }
+.video-js .vjs-menu li.vjs-selected {
+  background-color: transparent;
+  color: var(--player-accent-light);
+}
+.video-js .vjs-menu li.vjs-selected:hover {
+  background-color: transparent;
+  color: var(--player-accent);
+}
+.vjs-mute-control.vjs-button.vjs-vol-0,
+.vjs-mute-control.vjs-button.vjs-vol-0:is(:hover, :focus) { color: var(--c-danger); }
+.vjs-mute-control.vjs-button.vjs-vol-0:hover { color: var(--c-warning); }
+
+.video-js .vjs-autostart-button.vjs-icon-cancel::before {
+  background-color: var(--c-danger);
+  color: white !important;
+}
+.video-js .vjs-autostart-button.vjs-icon-cancel::after {
+  background-color: var(--c-danger-light) !important;
+  opacity: .5
+}
+.video-js .vjs-autostart-button.vjs-icon-play-circle::before {
+  background-color: var(--c-success);
+  color: white !important;
+}
+.video-js .vjs-autostart-button.vjs-icon-play-circle::after {
+  background-color: var(--c-success-light) !important;
+  opacity: .5
+}
+
+/* ---------- Markers ---------- */
+.video-js .vjs-marker { background-color: var(--player-marker-bg) }
+.video-js .vjs-marker-range { background-color: var(--player-marker-range-bg); }
+.video-js .vjs-marker-tooltip { background-color: var(--player-tip-bg); color: var(--player-tip-fg); }
+
+/* ---------- Timeline scrubber (below the player) ---------- */
+.scrubber-button:hover { background-color: var(--timeline-button-hover-bg); color: var(--c-primary-light); }
+#scrubber-position-indicator { background-color: var(--timeline-position-bg); }
+#scrubber-current-position   { background-color: var(--timeline-playhead-bg); }
+
+/* ---------- No-file placeholder ---------- */
+.scene-player-no-file {
+  background-color: var(--c-warning);
+  color: #000;
+  font-weight: bold;
+  font-size: 3rem;
+}
+
+/* ---------- 10.4 Taggers ---------- */
+
+/* ---------- Scene tagger rows ---------- */
+.search-item { background-color: var(--tagger-item-bg); }
+
+.search-result {
+  background-color: var(--tagger-result-bg);
+  transition: var(--transition-colors);
+}
+.search-result:hover { background-color: var(--tagger-result-hover-bg); }
+
+/* Selected result: third color. The compound selector has to out-rank
+   `.search-result:hover` (class + pseudo-class), otherwise hovering a selected row falls back to the hover color. */
+.search-result.selected-result,
+.search-result.selected-result:hover { background-color: var(--tagger-selected-bg); }
+
+/* Hovering the selected result turns its text primary */
+.search-result:not(.selected-result):hover,
+.search-result:not(.selected-result):hover :is(.scene-link, .entity-name, .scene-metadata, .optional-field-content) {
+  color: var(--tagger-result-hover-fg);
+  background-color: var(--tagger-result-bg);
+  transition: var(--transition-colors);
+}
+
+/* Entity selects in a result row switch to the accent when a match is chosen *//*
+body .search-result :is(.performer-select-active, .studio-select-active) .react-select__control {
+  background-color: var(--tagger-select-active);
+}*/
+
+/* .scene-link {
+  color: var(--c-text-body);
+  font-weight: var(--fw-bold);
+} */
+.scene-link:hover { color: var(--c-primary); }
+
+/* Fields that are missing or excluded in an active row */
+li.active .optional-field.missing .optional-field-content,
+li.active .optional-field.excluded .scene-link { color: var(--tagger-dim-fg); }
+
+/* Thumbnail chrome */
+.tagger-container .scene-card-preview { color: var(--c-text-body); }
+.tagger-container .sprite-button { filter: drop-shadow(2px 2px 0px var(--c-bg)); }
+
+/* ---------- Performer collision / stash-ID warnings ---------- */
+.performer-collision-warning-button {
+  background-color: var(--tagger-warning-bg);
+  border-color: var(--tagger-warning-bg);
+  /*color: var(--c-bg);*/
+}
+.performer-collision-warning-button:is(:hover, :focus, :active) {
+  background-color: color-mix(in srgb, var(--tagger-warning-bg) 85%, black);
+  border-color: color-mix(in srgb, var(--tagger-warning-bg) 85%, black);
+  /*color: var(--c-bg);*/
+}
+.tagger-matched-performer-popover-extra { border-top-color: var(--tagger-divider); }
+.tagger-performer-stashid-warning .tagger-performer-stashid-warning-chip {
+  background-color: var(--tagger-danger-bg);
+  color: var(--c-text-btn);
+}
+
+/* ---------- Performer / studio / tag taggers ---------- */
+:is(.PerformerTagger-performer, .StudioTagger-studio, .TagTagger-tag) { background-color: var(--tagger-result-bg); }
+:is(.StudioTagger-studio, .TagTagger-tag) :is(.studio-card, .tag-card) img { background-color: var(--tagger-result-bg); }
+.PerformerTagger-performer .performer-card.p-0.m-0.card {
+  background: var(--c-surface-2);
+  box-shadow: none;
+}
+.tagger-container .card {border: none}
+.PerformerTagger-performer { padding-bottom: 0px }
+
+/*----------------------- MAKE SNIPPET ----------------------------------*/
+/*.PerformerTagger-performer .performer-card.p-0.m-0.card {
+  background: linear-gradient(0deg, var(--c-surface-2) 5%, #0000) #c4c4c4 100%;
+  transition: background 1s ease-in-out;
+  box-shadow: none;
+}
+.PerformerTagger-performer .performer-card.p-0.m-0.card:hover {
+  background: linear-gradient(0deg, var(--c-surface-2) 5%, #0000) rgb(255, 255, 255) 100% ;
+
+}
+.tagger-container.mx-md-auto .performer-card.p-0.m-0.card img {
+  filter: drop-shadow(0px -15px 35px var(--c-bg));
+  transition: all 2s;
+}
+
+#performer-page.row .detail-header.collapsed .detail-container .detail-header-image .btn.btn-link img.performer,
+#performer-page.row .detail-header.full-width .detail-container .detail-header-image .btn.btn-link .performer {
+  background: linear-gradient(0deg, var(--nav-grey-dark) 5%, #0000) #bdbdbd 100%;
+  transition: all 1s;
+}
+#performer-page.row .detail-header.collapsed .detail-container .detail-header-image .btn.btn-link img.performer:hover,
+#performer-page.row .detail-header.full-width .detail-container .detail-header-image .btn.btn-link .performer:hover{
+  background: linear-gradient(0deg, var(--nav-grey-dark) 5%, #0000) rgb(255, 255, 255) 100%;
+}
+
+#performer-page.row .detail-header.edit.collapsed  img.performer {
+  background: linear-gradient(0deg, var(--body) 5%, #0000) #bdbdbd 100%;
+  transition: all 1s;
+}
+#performer-page.row .detail-header.edit.collapsed  img.performer:hover {
+  background: linear-gradient(0deg, var(--body) 5%, #0000) rgb(255, 255, 255) 100%;
+}
+/*-------------------------------------------------------------------------*/
+
+/* ---------- 10.5 Lightbox ---------- */
+
+.Lightbox-header-right .btn-link .fa-icon path {
+  transition: fill .3s ease-in-out;
+  box-shadow:none !important;
+}
+.Lightbox-header-right .btn-link:hover .fa-icon path { fill: var(--c-primary); }
+.Lightbox-header-right .btn-link .fa-xmark.fa-icon path { fill: var(--c-danger-light); }
+.Lightbox-header-right .btn-link:hover .fa-xmark.fa-icon path { fill: var(--c-danger); }
+
+.Lightbox-navbutton:hover { transition: filter .3s ease-in-out }
+.Lightbox-navbutton .fa-icon path { transition: fill .3s ease-in-out }
+.Lightbox-navbutton:hover .fa-icon path { fill: var(--c-primary); }
+.Lightbox-navbutton .fa-icon { transition: opacity .3s ease-in-out }
+.Lightbox-navbutton:hover .fa-icon { opacity: 1 !important; }
+
+/* ---------- 10.6 Settings page, logs, job queue ---------- */
+
+/* Selectors from Stash's Settings/styles.scss. Stash hardcodes #000 dividers,
+   a muted collapse-button color and the log/job colors; they come from tokens here. */
+
+/* sections and rows */
+.setting-section .sub-heading,
+#setting-dialog .sub-heading {
+  color: var(--c-text-muted);
+  padding-right: 2rem;
+}
+.setting-section .setting:not(:last-child),
+.setting-section .setting-group:not(:last-child) {
+  border-bottom-color: var(--setting-divider);
+}
+/* Row content */
+.setting-section .setting .value {
+  color: var(--c-text-muted);
+  font-family: var(--font-mono);
+}
+/* .setting-section .setting .value pre {
+  background-color: var(--setting-value-bg);
+  border-radius: var(--radius-md);
+  color: var(--c-text-body);
+}
+ */
+#settings-container div h1,
+#settings-container div h3  {
+	font-weight: var(--fw-normal)
+}
+/* Collapsible group header: hover feedback on the whole row */
+.setting-section .setting-group.collapsible>.setting {
+  transition: var(--transition-colors);
+}
+.setting-section .setting-group.collapsible>.setting:hover .setting-group-collapse-button {
+  color: var(--c-primary);
+}
+
+/* logs */
+.logs { font-family: var(--font-mono); }
+.logs .debug { color: var(--log-debug-fg); }
+.logs .info { color: var(--log-info-fg); }
+.logs .warning { color: var(--log-warning-fg); }
+.logs .error { color: var(--log-error-fg); }
+.log-time { color: var(--c-text-muted); }
+
+/* job queue */
+.tasks-panel-queue {
+  background-color: var(--c-bg) !important
+}
+.job-table.card {
+  background-color: var(--card-bg);
+}
+.job-table .stop:not(:disabled),
+.job-table .stopping .fa-icon,
+.job-table .cancelled .fa-icon,
+.job-table .failed .fa-icon {
+  color: var(--job-failed-fg);
+}
+.job-table .running .fa-icon,
+.job-table .finished .fa-icon {
+  color: var(--job-running-fg);
+}
+.job-table .ready .fa-icon {
+  color: var(--job-ready-fg);
+}
+.job-table .cancelled,
+.job-table .finished {
+  color: var(--job-done-fg);
+}
+.job-table .job-error {
+  color: var(--job-failed-fg);
+}
+
+.job-table.card .minimal.stop.btn.btn-primary.btn-sm {
+  background-color: transparent !important;
+}
+/*changes color of gear icon when spinning*/
+svg.svg-inline--fa.fa-gear.fa-spin {
+  color: var(--c-primary) !important;
+}
+
+/* ---------- 10.7 Duplicate checker ---------- */
+
+/*scenes per page dropdown menu*/
+.duplicate-checker .w-auto {
+  width: 3.5rem !important;
+}
+.duplicate-checker-table.table.table-striped .duplicate-group {
+  background-color: var(--table-stripe-odd-bg);
+}
+.duplicate-checker-table.table.table-striped tbody tr {
+  background-color: var(--table-stripe-even-bg);
+}
+.duplicate-checker tbody tr td {
+  padding: 1rem 0.5rem;
+  vertical-align: middle;
+}
+.duplicate-checker-table .separator {
+  border-top: none !important;
+}
+.duplicate-checker form div.form-group small {
+  padding-top: 0.5rem;
+}
+.duplicate-checker form div .form-check {
+  padding-top: 1rem;
+  padding-left: 1.9rem;
+}
+.fa-icon.text-warning {
+  color: var(--c-warning) !important;
+}
+#scene-duplicate-checker .edit-button.btn.btn-danger,
+#scene-duplicate-checker .edit-button.btn.btn-primary {
+  margin: 5px
+}
+
+/* ---------- 10.8 Metadata providers, parser, markdown ---------- */
+
+/*package manager - parser results*/
+
+/* Package manager */
+.package-manager .package-manager-toolbar { padding-bottom: 2rem; }
+.package-manager .package-manager-table-container {
+  max-height: 360px;
+  overflow-y: auto;
+}
+.package-manager .form-check { padding-left: 1.5rem; }
+.package-manager-table-container {
+  border-radius: var(--card-radius);
+  background-color: var(--c-surface-2);
+}
+.package-manager-table-container .table .border-row {
+  background-color: var(--c-surface-2);
+  height: 5px;
+}
+.package-manager .package-source { transition: var(--transition-colors) }
+.package-manager .package-source:hover button.btn.btn-minimal.btn-sm,
+.package-manager .package-source:hover { color: var(--c-primary) }
+
+/* Filename parser: display-field icons */
+#parser-container.col.col-sm-9.mx-auto.card .fa-xmark { color: var(--c-danger-light); }
+#parser-container.col.col-sm-9.mx-auto.card .fa-check { color: var(--c-success); }
+
+.markdown table thead { background-color: var(--c-card); }
+.markdown :is(blockquote, pre, code) { background-color: var(--c-surface-3); }
+
+.collapse.show table.scraper-table thead tr,
+.collapsing table.scraper-table thead tr { background-color: var(--c-surface-1); }
+
+#settings-container .scraper-table td,
+.markdown table td,
+.markdown table th { border-color: transparent }
+
+.changelog-version.card,
+.changelog-version.card .card-header {  border: 0 }
+
+
+@media (max-width: 720px) {
+  .custom-menu-item .btn.btn-primary svg.svg-inline--fa.fa-shuffle.fa-icon {
+    height: 100%;
+    max-height: 45px;
+    width: 100%;
+    padding-bottom: 8px
+  }
+}
+
+/* =============================================================================
+   11. FRAGILE: selectors that break when Stash updates
+   Hashed emotion classes (.css-xxxx) and generated ids change between builds.
+   When something in the list-view column-select menu loses its theme, look here first.
+   ============================================================================= */
+
+.css-1t8bdmy-indicatorContainer { background: var(--c-surface-3); }
+#react-select-2-listbox.css-1vmiv div { background: var(--c-card); }
+.css-1vmiv {
+  background-color: var(--c-card);
+  width: 15rem;
+}
+.css-11lrfd-option,
+.css-xa9f71-option,
+.css-1a4kl9e-option,
+.css-g4rbeg-option {
+  background-color: var(--c-surface-2) !important;
+}
+.css-11lrfd-option,
+.css-gg1jaf-option {
+  background-color: var(--c-surface-2) !important;
+  color: var(--c-primary);
+}
+
+/* =============================================================================
+   12. PLUGINS / SCRIPTS
+   ============================================================================= */
+/* Quick Edit */ /* deprecated 
+#configModal { background: var(--c-card); max-width: 69%; }
+#configModal > h3:nth-child(1) { margin-top: -1rem; margin-bottom: 1.5rem; }
+#configModal .minimal { color: var(--c-danger) !important; }
+#configModal .minimal:hover { color: var(--c-danger-light) !important; background: transparent; }
+#configModal .minimal:focus { box-shadow: none; }
+#configModalClose.btn.btn-secondary { color: var(--c-danger); margin-top: 1rem !important; }
+#configModalClose.btn.btn-secondary:hover { color: var(--c-danger-light); }
+#configModal  .btn.btn-sm.active.btn-success {
+	background: var(--c-primary);
+	border-color: var(--c-primary);
+}
+#configModal .btn.btn-primary.btn-sm.active {
+	background: var(--c-primary);
+		border-color: var(--c-primary);
+}
+.form-control.text-input.col-1.mr-4 { margin-top: 0; margin-bottom: .5rem; }
+.float-right.mr-5 { margin-right: 2rem !important; margin-top: 1rem !important; }
+.mt-2 { margin-bottom: 1rem; }
+#buttons-container .form-group.row { flex-wrap: wrap; margin-left: -16rem; padding-left: 3rem; }
+#buttons-container .btn.active.btn-success,
+#buttons-container .btn.btn-secondary { border-radius: 0 }
+#buttons-container .btn.active.btn-success {
+	background: var(--c-primary);
+	border-color: var(--c-primary);
+}
+#buttons-container .btn.active.btn-success:hover	{
+	background: var(--c-primary-light);
+	border-color: var(--c-primary-light);
+} */

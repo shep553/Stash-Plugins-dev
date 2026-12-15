@@ -1,0 +1,20 @@
+.group-card,
+.performer-card,
+.scene-card,
+.scene-marker-card,
+.gallery-card,
+.studio-card,
+.tag-card,
+.image-card {
+	border-radius: var(--snippet-media-card-radius, 0px) !important;
+}
+
+/* switcher: global */
+#studio-page.row .detail-header.collapsed .detail-container .detail-header-image,
+#studio-page.row .detail-header .detail-container .detail-header-image,
+#tag-page.row .detail-header.collapsed .detail-container .detail-header-image .logo,
+#tag-page.row .detail-header .detail-container .detail-header-image .logo,
+.GalleryWallCard-img,
+.wall-item img {
+   border-radius: var(--snippet-media-card-radius, 0px) !important;
+} 

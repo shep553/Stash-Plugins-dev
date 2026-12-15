@@ -1,0 +1,18 @@
+.performer-card .performer-card-image,
+.group-card .group-card-image,
+.group-card .thumbnail-section,
+.scene-card .scene-card-preview,
+.scene-marker-card .scene-card-preview,
+.gallery-card .thumbnail-section,
+.image-card .thumbnail-section {
+	border-bottom-left-radius: var(--snippet-media-card-radius) !important;
+	border-bottom-right-radius: var(--snippet-media-card-radius) !important;
+}
+
+
+.group-card .thumbnail-section::after,
+.performer-card .thumbnail-section::before,
+.performer-card .thumbnail-section::after {
+	border-bottom-left-radius: var(--snippet-media-card-radius);
+	border-bottom-right-radius: var(--snippet-media-card-radius);
+}

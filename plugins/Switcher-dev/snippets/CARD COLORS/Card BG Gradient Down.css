@@ -1,0 +1,27 @@
+.scene-marker-card,
+.scene-card {
+	background: linear-gradient(0deg, transparent 0%, var(--media-card-bg) 20%) !important;
+}
+.gallery-card,
+.tag-card,
+.studio-card,
+.image-card,
+.tag-card,
+.studio-card {
+	background: linear-gradient(0deg, transparent 0%, var(--media-card-bg) 100%) !important;
+}
+.group-card,
+.performer-card {
+	background: linear-gradient(0deg, transparent 0%, var(--media-card-bg) 5%) !important;
+}
+
+/* switcher: global */
+#studio-page.row .detail-header.collapsed .detail-container .detail-header-image,
+#studio-page.row .detail-header .detail-container .detail-header-image,
+#tag-page.row .detail-header.collapsed .detail-container .detail-header-image .logo,
+#tag-page.row .detail-header .detail-container .detail-header-image .logo {
+	background: linear-gradient(0deg, transparent 0%, var(--media-card-bg) 30%) !important;
+}
+.TagTagger-tag .tag-card.card {
+	background: transparent !important;
+}

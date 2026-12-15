@@ -1,0 +1,52 @@
+
+.group-card.grid-card,
+.scene-card.grid-card,
+.gallery-card.grid-card,
+.performer-card.grid-card,
+.studio-card.grid-card,
+.tag-card.grid-card,
+.image-card.grid-card,
+.scene-marker-card.grid-card {
+	transition: var(--transition-colors), var(--transition-transform); 
+}
+.image-card:hover,
+.scene-marker-card:hover,
+.tag-card:hover,
+.studio-card:hover,
+.performer-card:hover,
+.gallery-card:hover,
+.scene-card:hover,
+.group-card:hover {
+	transform: scale(105%) !important;
+}
+
+.performer-card.zoom-undefined.grid-card.card {
+	transform: scale(95%);
+}
+.performer-card.zoom-undefined.grid-card.card:hover {
+	transform: scale(100%) !important;
+}
+
+
+/* switcher: global */
+:root {
+	--ease: cubic-bezier(0.33, 1, 0.68, 1);
+	--fast: 0.14s;
+	--mid: 0.24s;
+	--slow: 0.36s;
+	--transition-transform: transform var(--slow) var(--ease); 
+}
+
+.row {
+	padding-top:  5px;
+	margin-right: 15px;
+	margin-left: 15px;
+	gap: 5px;
+}
+
+.main.container-fluid:has(.group-list) .row {
+	padding-top:  5px;
+	margin-right: -8rem;
+	margin-left: -8rem;
+	row-gap: 5px;
+}

@@ -1,0 +1,3 @@
+.performer-card.grid-card.card {
+	width: var(--snippet-performer-card-width, 295px) !important;
+}

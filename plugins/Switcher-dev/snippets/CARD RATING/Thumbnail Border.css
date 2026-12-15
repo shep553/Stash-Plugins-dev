@@ -1,0 +1,41 @@
+.group-card:has(.rating-banner) .group-card-image,
+.scene-card:has(.rating-banner) .scene-card-preview,
+.scene-marker-card:has(.rating-banner) .scene-card-preview,
+.gallery-card:has(.rating-banner) .thumbnail-section,
+.image-card:has(.rating-banner) .thumbnail-section {
+	border: 3px solid var(--rating-color);
+	transition: var(--transition-colors);
+	border-top-left-radius: var(--snippet-media-card-radius);
+	border-top-right-radius: var(--snippet-media-card-radius);
+}
+
+.performer-card:has(.rating-banner) .thumbnail-section {
+	border: 3px solid var(--rating-color);
+	transition: var(--transition-colors);
+	border-radius: var(--snippet-media-card-radius);
+}
+.performer-card:has(.rating-banner) .performer-card-image {
+	border-bottom-left-radius: var(--snippet-media-card-radius);
+	border-bottom-right-radius: var(--snippet-media-card-radius);
+}
+.performer-card:has(.rating-banner) .thumbnail-section::before,
+.performer-card:has(.rating-banner) .thumbnail-section::after {
+	border-top-left-radius: var(--snippet-media-card-radius);
+	border-top-right-radius: var(--snippet-media-card-radius);
+}
+
+.group-card:hover .group-card-image,
+.performer-card:hover .thumbnail-section,
+.scene-card:hover .scene-card-preview,
+.scene-marker-card:hover .scene-card-preview,
+.gallery-card:hover .thumbnail-section,
+.image-card:hover .thumbnail-section {
+	border-color: var(--media-card-border-hover);
+}
+
+
+/* switcher: global */
+.gallery-performers .performer-card-image {
+	height: 22.5rem;
+	width: 100%;
+}

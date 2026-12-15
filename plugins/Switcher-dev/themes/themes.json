@@ -1,0 +1,225 @@
+{
+  "_global": {
+    "--rating-color-2": "#000000",
+    "--rating-color-4": "#ff8025",
+    "--rating-color-6": "#fff42e",
+    "--rating-color-8": "#9eff1f",
+    "--rating-color-10": "#19bd13",
+    "--rating-color-12": "#23ffcf",
+    "--rating-color-14": "#3180ff",
+    "--rating-color-16": "#9900ff",
+    "--rating-color-18": "#ff00c8",
+    "--rating-color-20": "#ff0000",
+    "--rating-text-color-2": "var(--rating-color-2)",
+    "--rating-text-color-4": "var(--rating-color-4)",
+    "--rating-text-color-6": "var(--rating-color-6)",
+    "--rating-text-color-8": "var(--rating-color-8)",
+    "--rating-text-color-10": "var(--rating-color-10)",
+    "--rating-text-color-12": "var(--rating-color-12)",
+    "--rating-text-color-14": "var(--rating-color-14)",
+    "--rating-text-color-16": "var(--rating-color-16)",
+    "--rating-text-color-18": "var(--rating-color-18)",
+    "--rating-text-color-20": "var(--rating-color-20)",
+    "--rating-solidbg-color-2": "var(--c-bg)",
+    "--rating-solidbg-color-4": "var(--c-bg)",
+    "--rating-solidbg-color-6": "var(--c-bg)",
+    "--rating-solidbg-color-8": "var(--c-bg)",
+    "--rating-solidbg-color-10": "var(--c-bg)",
+    "--rating-solidbg-color-12": "var(--c-bg)",
+    "--rating-solidbg-color-14": "var(--c-bg)",
+    "--rating-solidbg-color-16": "var(--c-bg)",
+    "--rating-solidbg-color-18": "var(--c-bg)",
+    "--rating-solidbg-color-20": "var(--c-bg)"
+  },
+  "_schemeDefaults": {
+    "CMD": {
+      "--c-primary-light": "var(--c-primary-01)",
+      "--media-card-border": "transparent",
+      "--media-card-border-hover": "var(--c-surface-3)",
+      "--media-card-hover": "var(--c-surface-3)",
+      "--c-danger": "#c82424",
+      "--c-danger-light": "#db3737",
+      "--c-success": "#0c764a",
+      "--c-success-light": "#0f9960",
+      "--c-info": "var(--c-primary-light)",
+
+      "--btn-primary-bg": "var(--c-primary)",
+      "--btn-primary-fg": "var(--c-text-btn)",
+      "--btn-primary-hover-bg": "var(--c-surface-1)",
+      "--btn-primary-hover-fg": "var(--c-primary)",
+      "--btn-primary-hover-border": "var(--c-primary)",
+      "--btn-primary-focus-fg": "var(--c-primary-light)",
+      "--btn-primary-focus-ring": "var(--focus-ring)",
+
+      "--btn-secondary-bg": "var(--c-surface-3)",
+      "--btn-secondary-fg": "var(--c-text-btn)",
+      "--btn-secondary-hover-bg": "var(--c-surface-3)",
+      "--btn-secondary-hover-fg": "var(--c-primary)",
+      "--btn-secondary-hover-border": "var(--c-surface-3)",
+      "--btn-secondary-focus-fg": "var(--c-primary-light)",
+      "--btn-secondary-focus-ring": "var(--focus-ring)",
+
+      "--c-text-body": "#c7c7c7",
+      "--c-text-nav": "#ccced5",
+      "--c-text-muted": "#ccced5",
+      "--c-text-title": "#ffffffdb",
+      "--c-text-minimal": "#ccced5",
+
+      "--performer-bg-top": "#bdbdbd",
+      "--performer-bg-bottom": "var(--c-card)"
+    }
+  },
+  "_linked": {
+    "CMD": {
+      "bases": [{ "name": "--c-surface-base", "label": "Surface" }],
+      "vars": {
+        "--c-bg": "var(--c-surface-20)",
+        "--c-card": "var(--c-surface-30)",
+        "--c-surface-1": "var(--c-surface-25)",
+        "--c-surface-2": "var(--c-surface-35)",
+        "--c-surface-3": "var(--c-surface-40)",
+        "--c-border": "var(--c-surface-45)",
+        "--c-tag-chips": "var(--c-surface-65)"
+      },
+      "schemes": {
+        "CMD": { "--c-surface-base": "#80868c" },
+        "Firefox": { "--c-surface-base": "#807f87" },
+        "Dracula": { "--c-surface-base": "#7c7f91" },
+        "BlackBlue": { "--c-surface-base": "#7e8087" },
+        "DarkGreen": { "--c-surface-base": "#71857e" },
+        "BlueGrey": { "--c-surface-base": "#797f96" },
+        "DarkBlue": { "--c-surface-base": "#28303e" },
+        "Grey": { "--c-surface-base": "#7f7e8c" },
+        "DarkMagenta": { "--c-surface-base": "#7e7e93" },
+        "Monokai": { "--c-surface-base": "#817f83" }
+      }
+    }
+  },
+  "themes": [
+    {
+      "name": "CMD",
+      "file": "CMD.css"
+    },
+    {
+      "name": "Placeholder",
+      "file": "Placeholder.css"
+    }
+  ],
+  "colorSchemes": {
+    "CMD": {
+      "CMD": {
+        "--c-bg": "#191919",
+        "--c-card": "#2a2a2a",
+        "--c-surface-1": "#212121",
+        "--c-surface-2": "#3e3e3e",
+        "--c-surface-3": "#555555",
+        "--c-tag-chips": "#a1a1a1",
+        "--c-primary": "#cc7b19"
+      },
+      "Firefox": {
+        "--c-bg": "#1c1b22",
+        "--c-card": "#2d2c33",
+        "--c-surface-1": "#23222b",
+        "--c-surface-2": "#3a3946",
+        "--c-surface-3": "#474553",
+        "--c-tag-chips": "#8d8989",
+        "--c-primary": "#0fdbd5f2"
+      },
+      "Dracula": {
+        "--c-bg": "#161820",
+        "--c-card": "#303241",
+        "--c-surface-1": "#252833",
+        "--c-surface-2": "#3e4153",
+        "--c-surface-3": "#4b4f61",
+        "--c-tag-chips": "#a6a1a0",
+        "--c-primary": "#BD93F9"
+      },
+      "BlackBlue": {
+        "--c-bg": "#0e0d11",
+        "--c-card": "#1b1c22",
+        "--c-surface-1": "#282A36",
+        "--c-surface-2": "#303343",
+        "--c-surface-3": "#44475A",
+        "--c-tag-chips": "#a6a1a0",
+        "--c-primary": "#c1500a"
+      },
+      "BlueGrey": {
+        "--c-bg": "#12171b",
+        "--c-card": "#292e33",
+        "--c-surface-1": "#1d2227",
+        "--c-surface-2": "#363b40",
+        "--c-surface-3": "#50565b",
+        "--c-tag-chips": "#8d8989",
+        "--c-primary": "#ff7200"
+      },
+      "DarkBlue": {
+        "--c-bg": "#171d26",
+        "--c-card": "#2f3448",
+        "--c-surface-1": "#28303e",
+        "--c-surface-2": "#212733",
+        "--c-surface-3": "#394055",
+        "--c-tag-chips": "#8d8989",
+        "--c-primary": "#016795"
+      },
+      "Grey": {
+        "--c-bg": "#2b2a33",
+        "--c-card": "#42414d",
+        "--c-surface-1": "#201f26",
+        "--c-surface-2": "#373640",
+        "--c-surface-3": "#54535e",
+        "--c-tag-chips": "#8d8989",
+        "--c-primary": "#9400ff"
+      },
+      "DarkMagenta": {
+        "--c-bg": "#11101a",
+        "--c-card": "#2b2a3c",
+        "--c-surface-1": "#191826",
+        "--c-surface-2": "#21202f",
+        "--c-surface-3": "#38365e",
+        "--c-tag-chips": "#8d8989",
+        "--c-primary": "#ffbade"
+      },
+      "Monokai": {
+        "--c-bg": "#2D2A2E",
+        "--c-card": "#403E41",
+        "--c-surface-1": "#221F22",
+        "--c-surface-2": "#5B595C",
+        "--c-surface-3": "#727072",
+        "--c-tag-chips": "#939293",
+        "--c-primary": "#ffdd95"
+      }
+    },
+    "Placeholder": {
+      "Placeholder": {
+        "--c-bg": "#161820",
+        "--c-card": "#303241",
+        "--c-surface-1": "#252833",
+        "--c-surface-2": "#4b4f61",
+        "--c-surface-3": "#3e4153",
+        "--c-tag-chips": "#a6a1a0",
+        "--c-primary": "#FF5555",
+        "--c-primary-light": "rgba(255, 85, 85, .75)",
+        "--red": "#FF5555",
+        "--bright-red": "#f00",
+        "--description": "#22242f",
+        "--queue-edit-header": "#1a1926",
+        "--c-card-hover": "#cc7b19"
+      },
+      "blue": {
+        "--c-bg": "#161820",
+        "--c-card": "#303241",
+        "--c-surface-1": "#252833",
+        "--c-surface-2": "#4b4f61",
+        "--c-surface-3": "#3e4153",
+        "--c-tag-chips": "#a6a1a0",
+        "--c-primary": "#6272A4",
+        "--c-primary-light": "rgba(98, 114, 164, .75)",
+        "--red": "#FF5555",
+        "--bright-red": "#f00",
+        "--description": "#22242f",
+        "--queue-edit-header": "#1a1926",
+        "--c-card-hover": "#cc7b19"
+      }
+    }
+  }
+}

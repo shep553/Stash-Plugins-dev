@@ -1,0 +1,24 @@
+.group-card,
+.performer-card,
+.scene-card,
+.scene-marker-card,
+.gallery-card,
+.studio-card,
+.tag-card,
+.image-card {
+	background: transparent !important;
+}
+.performer-card .thumbnail-section::before {
+	background: linear-gradient(0deg, transparent 10%, var(--performer-bg-top) 100% ) transparent 100% !important;
+}
+.performer-card .thumbnail-section::after {
+	background: linear-gradient(0deg, transparent 10%, var(--rating-color) 100%) transparent 100% !important;
+}
+
+/* switcher: global */
+#studio-page.row .detail-header.collapsed .detail-container .detail-header-image,
+#studio-page.row .detail-header .detail-container .detail-header-image,
+#tag-page.row .detail-header.collapsed .detail-container .detail-header-image .logo,
+#tag-page.row .detail-header .detail-container .detail-header-image .logo {
+   background: transparent !important;
+}   

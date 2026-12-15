@@ -1,0 +1,744 @@
+/* =====================================================================
+   MediaCards (SW_MediaCards-dev)
+
+   Sections
+    1  Scene/gallery card layout (logo column, description)
+    2  Studio logo (thumb, shape padding, placeholders)
+    3  Date row
+    4  Popover buttons (scene/gallery/image)
+    5  Title line clamp
+    6  Scene preview (blurred background etc.)
+    7  Scene marker cards
+    8  Detail pages (studio page, scene/gallery/image headers)
+    9  Title hover: expand / scroll
+   10  Overlay cards: shared      (tag + studio, toggles in settings)
+   11  Overlay cards: tag
+   12  Overlay cards: studio
+   13  Overlay cards: link styling
+   14  Performer + group cards (popover buttons, favorite, flag, inline rating)
+
+   State classes on scene/gallery cards come from the JS GridCard patch:
+   has-studio | no-studio, has-date | no-date, no-description
+   ===================================================================== */
+
+
+/* =====================================================================
+   1. SCENE/GALLERY CARD LAYOUT
+   Logo in column 1 beside title + date; description spans both columns.
+   ===================================================================== */
+:is(.scene-card, .gallery-card, .image-card) .card-section:has(> .studio-thumb) {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  grid-template-rows: auto auto;
+  align-content: start;
+  column-gap: 22px;
+  row-gap: 0;
+  align-items: start;
+}
+:is(.scene-card, .gallery-card, .image-card) .card-section:has(> .studio-thumb) > :not(.studio-thumb) {
+  grid-column: 2;
+}
+:is(.scene-card, .gallery-card, .image-card) .card-section:has(> .studio-thumb) > .studio-thumb {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+/* details' children join the grid; description spans the full width */
+:is(.scene-card, .gallery-card, .image-card) .card-section:has(> .studio-thumb) > :is(.scene-card__details, .gallery-card__details, .image-card__details) {
+  display: contents;
+}
+:is(.scene-card, .gallery-card, .image-card) .card-section:has(> .studio-thumb) :is(.scene-card__details, .gallery-card__details, .image-card__details) > :not(.scene-card__description) {
+  grid-column: 2;
+}
+:is(.scene-card, .gallery-card, .image-card) .card-section:has(> .studio-thumb) :is(.scene-card__details, .gallery-card__details, .image-card__details) > :is(.scene-card__description, .gallery-card__description, .image-card__description) {
+  grid-column: 1 / -1;
+}
+
+/* the stock studio overlay is replaced by the logo */
+:is(.scene-card, .gallery-card, .image-card) .studio-overlay {
+  display: none;
+}
+
+
+/* spacing under the card text (galleries override below: more specific) */
+/*:is(.scene-card, .gallery-card, .image-card) .card-section {
+  margin-bottom: 10px;
+	margin-top: -5px;
+}
+.gallery-card.grid-card.card .card-section {
+  margin-top: 5px;
+  margin-bottom: -1px;
+}
+
+:is(.scene-card__description, .gallery-card__description, .image-card__description) {
+  margin-top: 5px;
+}*/
+
+.image-card.grid-card.card .card-section,
+.scene-card.grid-card.card .card-section {
+  padding-top: 0px;
+	padding-bottom: 10px;
+}
+:is(.scene-card__description, .gallery-card__description, .image-card__description) {
+  padding-top: 5px;
+}
+
+.gallery-card .card-section {
+  margin-top: 0;
+}
+
+
+/* =====================================================================
+   2. STUDIO LOGO
+   ===================================================================== */
+.studio-thumb {
+  width: 45px; /* slightly wider than the 40px grid column on purpose */
+  height: 40px;
+  flex: 0 0 40px;
+  margin-top: 2px;
+  display: flex;
+}
+.studio-thumb a {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.5s;
+}
+.studio-thumb a:hover {
+  transform: scale(108%);
+}
+.studio-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* shape padding (classes come from classify() in the JS) */
+.studio-thumb img.logo-square.logo-fat {
+  padding: 3px;
+}
+.studio-thumb img.logo-wide.logo-fat {
+  padding: 4px;
+}
+.studio-thumb img.placeholder-studio-name.logo-square.logo-fat,
+.studio-thumb img.placeholder-studio-svg.logo-square.logo-fat {
+  padding: 1px;
+}
+
+/* generated placeholders */
+.placeholder-studio-name,
+.placeholder-studio-svg {
+  opacity: 0.9;
+}
+.placeholder-studio-name.logo-square.logo-fat {
+  margin-top: 1px;
+  margin-left: 5px;
+}
+.placeholder-studio-svg.logo-square.logo-fat {
+  margin-top: 2px;
+  margin-left: 8px;
+}
+
+
+/* =====================================================================
+   3. DATE ROW  (date | popover buttons, built by DateRow in the JS)
+   ===================================================================== */
+/* the stock date span is replaced by the one in DateRow */
+:is(.scene-card, .gallery-card, .image-card) :is(.scene-card__details, .gallery-card__details, .image-card__details) > :is(.scene-card__date, .gallery-card__date, .image-card__date) {
+  display: none;
+}
+
+:is(.scene-card, .gallery-card, .image-card) .card-date-row {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: nowrap;
+  margin-top: -5px;
+}
+/* sparse cards: less pull-up (the more specific rule comes first) */
+:is(.scene-card, .gallery-card).no-studio.no-date.no-description .card-date-row {
+  margin-top: -2px;
+}
+.image-card.no-studio.no-date.no-description .card-date-row {
+  margin-top: 12px;
+}
+:is(.scene-card, .gallery-card, .image-card).no-description.no-date .card-date-row {
+  margin-top: 0;
+}
+
+/* pipe between date and buttons */
+:is(.scene-card, .gallery-card, .image-card) .card-date-separator {
+  color: var(--c-tag-chips) !important;
+  font-size: .8rem;
+	font-weight: bold;
+	margin-top: 1px;
+}
+:is(.scene-card, .gallery-card, .image-card) .card-date-row > .card-date-separator:last-child {
+  display: none;
+}
+
+/* stock <hr>s that come with the popovers element */
+:is(.scene-card, .gallery-card, .image-card) .card-date-row hr {
+  display: none;
+}
+
+
+/* =====================================================================
+   4. POPOVER BUTTONS (condensed, inline with the date)
+   ===================================================================== */
+:is(.scene-card, .gallery-card, .image-card) .card-date-row .card-popovers.btn-group {
+  margin: 0;
+  align-items: center;
+}
+:is(.scene-card, .gallery-card, .image-card) .card-date-row .card-popovers.btn-group .btn {
+  display: flex;
+  align-items: center;
+  padding: 0 !important;
+  font-size: 0.7em;
+  line-height: 1;
+  margin-top: 1px;
+	margin-left: -1px;
+}
+:is(.scene-card, .gallery-card, .image-card) .card-date-row .card-popovers.btn-group .btn > * {
+  line-height: 1;
+}
+:is(.scene-card, .gallery-card, .image-card) .card-date-row .card-popovers.btn-group .fa-icon {
+  flex: none;
+  margin-right: 2px !important;
+}
+
+/* hide the organized toggle */
+:is(.scene-card, .gallery-card, .image-card) .card-date-row .card-popovers.btn-group .organized {
+  display: none !important;
+}
+
+/* accent gradient behind the button group */
+:is(.scene-card, .gallery-card, .image-card) .card-date-row .card-popovers.btn-group:has(.organized button) {
+  position: relative;
+  z-index: 5;
+}
+:is(.scene-card, .gallery-card, .image-card) .card-date-row .card-popovers.btn-group:has(.organized button)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  top: 55%;
+  transform: translateY(-50%);
+  left: 0;
+  height: 16px;
+  width: 150px;
+  background: linear-gradient(270deg, rgba(255, 255, 255, 0) 0%, var(--c-primary) 280%);
+  border-radius: 4px;
+  transition: opacity 0.3s ease-in-out;
+  opacity: 1;
+}
+:is(.scene-card, .gallery-card, .image-card) .card-date-row:hover .card-popovers.btn-group:has(.organized button)::before {
+  opacity: 0.6;
+}
+
+
+/* =====================================================================
+   5. TITLE LINE CLAMP
+   Card has a description -> title 1 line, otherwise 3 lines.
+   ===================================================================== */
+:is(.scene-card, .gallery-card, .image-card) .card-section-title .TruncatedText {
+  -webkit-line-clamp: 3 !important;
+}
+:is(.scene-card, .gallery-card, .image-card):not(.no-description) .card-section-title .TruncatedText {
+  -webkit-line-clamp: 1 !important;
+}
+
+
+/* =====================================================================
+   6. SCENE PREVIEW
+   Blurred background: .scene-blur only exists when the setting is on, so
+   turning it off restores stock cover behaviour with nothing left over.
+   --scene-bg is set inline by BlurWrap in the JS.
+   ===================================================================== */
+.scene-blur .scene-card-preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.scene-blur .scene-card-preview .scene-card-preview-image {
+  position: relative;
+}
+.scene-blur .scene-card-preview-image,
+.scene-blur .scene-card-preview-video {
+  object-fit: contain;
+  object-position: center;
+}
+.scene-blur .scene-card-preview::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--scene-bg) center / cover no-repeat;
+  filter: blur(5px);
+  transform: scale(1.1); /* keeps the blur from fading at the edges */
+}
+
+.scene-card-preview-image {
+  background: rgba(0, 0, 0, 0.15);
+}
+.scene-specs-overlay {
+  filter: drop-shadow(0.2px 0.2px 2px #000);
+}
+
+
+/* =====================================================================
+   7. SCENE MARKER CARDS
+   Layout: title, scene link, then time | popover buttons.
+   ===================================================================== */
+.scene-marker-card .card-section-title.flex-aligned {
+  margin-top: -0.2rem;
+}
+.scene-marker-card .card-section-title .TruncatedText {
+  -webkit-line-clamp: 3 !important;
+}
+
+.scene-marker-card .TruncatedText.scene-marker-card__scene {
+  font-size: 1rem;
+  margin-bottom: 5px;
+}
+
+.scene-marker-card .card-date-row {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  margin-top: -4px;
+  margin-bottom: 10px;
+}
+.scene-marker-card .scene-marker-card__time {
+  font-size: 12px;
+  color: var(--tags);
+  white-space: nowrap;
+}
+.scene-marker-card .card-date-separator {
+  color: var(--tags);
+  font-size: 0.8rem;
+  margin-left: 2px;
+  margin-top: -1px;
+}
+.scene-marker-card .card-date-row > .card-date-separator:last-child {
+  display: none;
+}
+.scene-marker-card .card-date-row hr {
+  display: none;
+}
+
+/* popover buttons */
+.scene-marker-card .card-date-row .card-popovers.btn-group {
+  margin-left: -2px;
+  margin-bottom: 0;
+  align-items: center;
+}
+.scene-marker-card .card-date-row .card-popovers.btn-group > * {
+  display: flex;
+  align-items: center;
+}
+.scene-marker-card .card-date-row .card-popovers.btn-group .btn {
+  display: flex;
+  align-items: center;
+  padding: 0 !important;
+  font-size: 0.7em;
+  line-height: 1;
+}
+.scene-marker-card .card-date-row .card-popovers.btn-group .btn > * {
+  line-height: 1;
+}
+.scene-marker-card .card-date-row .card-popovers.btn-group .fa-icon {
+  flex: none;
+  margin-right: 1px !important;
+}
+
+
+/* =====================================================================
+   8. DETAIL PAGES
+   ===================================================================== */
+/* studio page header logo */
+#studio-page .logo.placeholder-studio-svg {
+  padding-left: 15px;
+  padding-top: 10px;
+}
+#studio-page .logo.placeholder-studio-name {
+  padding-bottom: 15px;
+}
+
+/* scene / gallery / image page header placeholder */
+.scene-tabs .text-center :is(.placeholder-studio-svg, .placeholder-studio-name),
+.gallery-tabs .text-center :is(.placeholder-studio-svg, .placeholder-studio-name),
+.image-tabs .text-center :is(.placeholder-studio-svg, .placeholder-studio-name) {
+  width: 200px;
+  height: 150px;
+  padding-right: 4rem;
+  padding-bottom: 1rem;
+}
+
+
+/* =====================================================================
+   9. TITLE HOVER: EXPAND / SCROLL
+   The JS drives the state classes (tle-*); all timing is set here.
+   ===================================================================== */
+:root {
+  --tle-delay: 500ms;       /* dwell before anything starts */
+  --tle-fade: 0ms;          /* fade out/in around the reflow */
+  --tle-grow: 700ms;        /* expand/collapse */
+  --tle-back: 1000ms;       /* scroll back to start */
+  --tle-scroll-speed: 0.06; /* px per ms */
+  --tle-scroll-min: 800ms;
+  --tle-color: color 0.3s ease-in-out;
+}
+
+/* :not(#tle) lifts specificity above the line-clamp rules */
+body.title-expand-hover .card .TruncatedText.tle-active:not(#tle) {
+  transition:
+    opacity var(--tle-fade) ease,
+    max-height var(--tle-grow) ease,
+    text-indent var(--tle-back) ease,
+    var(--tle-color);
+}
+/* dwell: the delay applies to opacity only */
+body.title-expand-hover .card .TruncatedText.tle-pending:not(#tle) {
+  opacity: 0;
+  transition-delay: var(--tle-delay), 0s, 0s;
+}
+body.title-expand-hover .card .TruncatedText.tle-fading:not(#tle) {
+  opacity: 0;
+}
+
+/* expand */
+body.title-expand-hover .card .TruncatedText.tle-open:not(#tle) {
+  -webkit-line-clamp: unset !important;
+  max-height: var(--tle-from);
+}
+body.title-expand-hover .card .TruncatedText.tle-open.tle-grown:not(#tle) {
+  max-height: var(--tle-to);
+}
+
+/* scroll: one-line titles on any card (.lines-actual-1 is set by the JS) */
+body.title-expand-hover .card.lines-actual-1 .TruncatedText.tle-scroll:not(#tle) {
+  -webkit-line-clamp: unset !important;
+  display: block;
+  white-space: nowrap;
+  text-overflow: clip;
+  contain: inline-size;
+  height: var(--tle-h);
+  width: var(--tle-w);
+  --tle-scroll-ms: max(var(--tle-scroll-min), calc(var(--tle-dist) / var(--tle-scroll-speed) * 1ms));
+}
+body.title-expand-hover .card.lines-actual-1 .TruncatedText.tle-scroll.tle-scrolling:not(#tle) {
+  text-indent: calc(var(--tle-dist) * -1px);
+  transition:
+    opacity var(--tle-fade) ease,
+    max-height var(--tle-grow) ease,
+    text-indent var(--tle-scroll-ms) var(--tle-fade) linear,
+    var(--tle-color);
+}
+
+/* scroll: studio cards (no line-count gate) */
+body.title-expand-hover .studio-card.card .TruncatedText.tle-scroll:not(#tle) {
+  -webkit-line-clamp: unset !important;
+  display: block;
+  white-space: nowrap;
+  text-overflow: clip;
+  contain: inline-size;
+  height: var(--tle-h);
+  width: var(--tle-w);
+  --tle-scroll-ms: max(var(--tle-scroll-min), calc(var(--tle-dist) / var(--tle-scroll-speed) * 1ms));
+}
+body.title-expand-hover .studio-card.card .TruncatedText.tle-scroll.tle-scrolling:not(#tle) {
+  text-indent: calc(var(--tle-dist) * -1px);
+  transition:
+    opacity var(--tle-fade) ease,
+    max-height var(--tle-grow) ease,
+    text-indent var(--tle-scroll-ms) var(--tle-fade) linear,
+    var(--tle-color);
+}
+
+
+/* =====================================================================
+   10. OVERLAY CARDS: SHARED (tag + studio)
+   .overlay-card is added by the JS GridCard patch (toggles in settings),
+   so everything in sections 10-13 only applies when the overlay is on.
+
+   Title pinned to the bottom of the card; details (parents/children,
+   description) open on hover; popover buttons sit on the thumbnail beside
+   the select checkbox.
+   ===================================================================== */
+.overlay-card {
+  --oc-duration: 0.5s;
+  --oc-btn-gap: 4px;
+}
+
+/* title bar (anchored to the bottom, grows upward when details open) */
+.overlay-card .card-section {
+  position: absolute;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 1;
+}
+.overlay-card .card-section-title,
+.overlay-card .TruncatedText {
+  margin: 0;
+  padding: 0;
+}
+
+/* details: collapsed to 0 height, opens on hover
+   (grid 0fr -> 1fr animates height without measuring it) */
+.overlay-card .oc-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--oc-duration) ease-in-out,
+    opacity var(--oc-duration) ease-in-out;
+}
+.overlay-card:hover .oc-reveal {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.overlay-card .oc-reveal__inner {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.overlay-card .oc-reveal__inner > * {
+  flex: none; /* children keep their full height; the container just clips them */
+}
+
+/* popover buttons: stacked on the thumbnail beside the checkbox
+   (--oc-btn-left / --oc-btn-top are set per card type below) */
+.overlay-card .card-popovers.btn-group {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--oc-btn-gap);
+  left: var(--oc-btn-left);
+  top: var(--oc-btn-top);
+  z-index: 10;
+}
+.tag-popover-card .overlay-card .card-popovers.btn-group {
+  left: 0px;
+}
+
+
+/* =====================================================================
+   11. OVERLAY CARDS: TAG
+   Image fills the card (follows the zoom width); gradient on hover.
+   ===================================================================== */
+.tag-card.overlay-card {
+  --oc-btn-left: 28.8px;
+  --oc-btn-top: 4px;
+  --tag-card-ratio: 5 / 3; /* 5 / 3 the old fixed 350x210; use 16 / 9 for wider */
+}
+.tag-popover-card .tag-card.overlay-card {
+  height: 210px;
+  width: 350px;
+}
+
+.tag-card.overlay-card.grid-card.card {
+  aspect-ratio: var(--tag-card-ratio);
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+}
+.tag-card.overlay-card.grid-card.card .thumbnail-section {
+  position: absolute;
+  inset: 0;
+}
+.tag-card.overlay-card.grid-card.card .thumbnail-section img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+/* tags without an image: smaller placeholder */
+.tag-card.overlay-card.grid-card.card .thumbnail-section img[src*="default=true"] {
+  width: 80%;
+  height: 90%;
+  margin: 0 auto;
+}
+.tag-card.overlay-card:has(img[src*="default=true"]) .card-section a {
+  margin: -3px 0 0;
+}
+
+.tag-card.overlay-card.grid-card.card .card-section {
+  left: 0;
+  bottom: 0;
+  padding: 0 0 6px 10px;
+  text-shadow: 1px 1px 2px #000;
+}
+.tag-card.overlay-card.grid-card.card .TruncatedText {
+  display: block;
+}
+.tag-card.overlay-card .tag-description + div {
+  margin-top: 0;
+}
+.tag-card.overlay-card .tag-parent-tags {
+  margin-bottom: -4px; /* space between parent and child */
+}
+
+/* favorite heart */
+.tag-card.overlay-card button.btn.favorite-button {
+  padding: 0;
+  position: absolute;
+  top: 6px;
+}
+
+/* gradient + image boost on hover */
+.tag-card.overlay-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 25%, rgba(0, 0, 0, 0.75));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1s ease;
+}
+.tag-card.overlay-card:hover::after {
+  opacity: 1;
+}
+.tag-card.overlay-card .tag-card-image {
+  transition: 1s ease-in-out;
+}
+.tag-card.overlay-card:hover .tag-card-image {
+  filter: saturate(120%) brightness(120%);
+}
+
+
+/* =====================================================================
+   12. OVERLAY CARDS: STUDIO
+   Logo thumbnail with a strip underneath for the title.
+   ===================================================================== */
+.studio-card.overlay-card {
+  --oc-btn-left: 8.8px;
+  --oc-btn-top: -16.2px;
+}
+
+.studio-card.overlay-card.grid-card.card .thumbnail-section {
+  position: relative;
+  padding-bottom: 25px;
+}
+.studio-card.overlay-card.grid-card.card .card-section {
+  left: 5px;
+  bottom: 6px;
+  padding: 0 0 0 10px !important;
+}
+.studio-card.overlay-card:not(:has(.studio-child-studios, .studio-parent-studios)) .card-section {
+  margin-bottom: 3px;
+}
+.studio-card.overlay-card.grid-card.card .card-section-title .TruncatedText {
+  -webkit-line-clamp: 1 !important;
+}
+/* room for the favorite heart */
+.studio-card.overlay-card .card-section-title.flex-aligned .TruncatedText {
+  margin-right: 15px !important;
+}
+
+.studio-card.overlay-card .studio-parent-studios {
+  padding: 0 0 4px;
+}
+.studio-card.overlay-card .studio-card__details > .studio-parent-studios {
+  margin-bottom: -4px; /* space between parent and child */
+}
+
+/* favorite heart */
+.studio-card.overlay-card button.btn.favorite-button {
+  padding: 0;
+  position: absolute;
+  right: -10px;
+  top: -12px;
+}
+
+.studio-card.overlay-card .studio-card-image {
+  filter: drop-shadow(0 0 0.1px #ffffffab);
+}
+
+
+/* =====================================================================
+   13. OVERLAY CARDS: LINK STYLING (parent/child links)
+   ===================================================================== */
+.overlay-card .tag-sub-tags a,
+.overlay-card .tag-parent-tags a,
+.overlay-card .studio-child-studios > a:nth-child(1),
+.overlay-card .studio-parent-studios > a:nth-child(1) {
+  font-weight: 600;
+}
+.overlay-card .tag-parent-tags {
+  padding-bottom: 3px !important;
+}
+
+
+/* =====================================================================
+   14. PERFORMER + GROUP CARDS
+   Popover buttons are moved onto the thumbnail by the JS (overlays), so
+   they only need positioning here.
+   ===================================================================== */
+:is(.group-card, .performer-card) .thumbnail-section {
+  position: relative !important;
+}
+:is(.group-card, .performer-card) .card-popovers.btn-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: absolute;
+  gap: 6px;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+}
+
+.performer-card .card-popovers.btn-group { bottom: 35px; }
+
+/* favorite -> bottom right */
+.performer-card .thumbnail-section .favorite-button {
+  position: absolute;
+  bottom: 12px;
+  right: 6px;
+  top: auto !important;
+  z-index: 25;
+}
+
+/* country flag -> top right */
+.performer-card .thumbnail-section .fi {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  bottom: auto;
+  left: auto;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* inline rating (.inline-rating comes from the JS; the span from the
+   PerformerCard.Title patch). Stock banner hidden while it's on. */
+.performer-card.inline-rating .rating-banner {
+  display: none;
+}
+.performer-card.inline-rating .card-section-title {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.performer-card .rating-inline {
+  order: 1; /* after the TruncatedText (order 0) */
+  margin-left: auto;
+  margin-right: 10px;
+  font-size: 0.8em;
+  font-weight: bold;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.performer-card .rating-inline__star {
+  margin-right: 2px;
+}

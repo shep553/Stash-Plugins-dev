@@ -1,0 +1,10 @@
+name:  Random Button-dev
+description: Adds a [Random] button in the navbar
+version: 1.0
+ui:
+    javascript:
+        -  Random.js
+    css:
+    
+    assets:
+        /: .

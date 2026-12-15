@@ -1,0 +1,8 @@
+.gallery-card .card-section,
+.scene-card .card-section {
+	margin-bottom: -10px !important;
+}
+
+.image-card .card-section {
+	margin-bottom: -20px !important;
+}
