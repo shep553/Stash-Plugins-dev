@@ -143,7 +143,8 @@
     border-color var(--dur-fast) var(--ease),
     box-shadow var(--dur-fast) var(--ease),
     opacity var(--dur-med) var(--ease),
-    filter var(--dur-med) var(--ease);
+    filter var(--dur-med) var(--ease),
+    transform var(--dur-fast) var(--ease);
 
   /* ---------- Palette: focus rings (1px outline + soft glow + inner shade; -sm is for compact controls) ---------- */
   --ring-inset:         inset 0 0 0 1px rgba(16, 22, 26, .3), inset 0 1px 1px rgba(16, 22, 26, .4);
@@ -275,7 +276,8 @@
   --card-radius:                 var(--radius-md);
   --card-shadow:                 var(--shadow-1);
   --card-meta-fg:                var(--c-text-muted);
-  --media-card-border:           transparent;
+  /* --media-card-border:           var(--c-surface-3);
+  --media-card-hover-border:     transparent; */
   --media-scrubber-indicator-bg: var(--c-primary);  /* preview scrubber on the card */
   --table-bg:                    transparent;
   --table-fg:                    var(--c-text-body);
@@ -289,7 +291,7 @@
   --progress-height:             .5rem;
 
   /* ---------- List view: toolbar and filters ---------- */
-  --toolbar-bg:        transparent;
+  --toolbar-bg:        var(--c-bg)
   --filter-include-fg: var(--c-success);
   --filter-exclude-fg: var(--c-danger);
 
@@ -346,7 +348,6 @@
   --modal-lighter-bg:        var(--c-surface-3);
   --card-title-fg:           var(--c-text-body);
   --media-card-bg:           var(--card-bg);
-  --media-card-hover-border: var(--c-surface-3);
   --media-card-hover-shadow: var(--shadow-2);
   --media-card-hover-lift:   -2px;
   --media-card-pad:          var(--sp-3);
@@ -577,7 +578,7 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 { color: var(--c-text-title
 .nav-tabs .nav-link,
 .nav-pills .nav-link {
   font-family: var(--font-sans);
- font-weight: var(--_fw, var(--fw-bold));  /* --_fw is optional: regions set it to un-bold a button */
+  font-weight: var(--_fw, var(--fw-bold));  /* --_fw is optional: regions set it to un-bold a button */
 /*   font-size: var(--fs-md); */
   border-radius: var(--radius-md);
   transition: var(--transition-colors);
@@ -806,6 +807,10 @@ svg[data-icon="pencil"]:not(.btn *) { color: var(--icon-pencil, inherit); }
   --_hover-icon: var(--c-danger);
 }
 .btn:has(svg[data-icon="chevron-right"]) {
+  --_icon: var(--c-text-minimal);
+  --_hover-icon: var(--c-primary-light);
+}
+.btn:has(svg[data-icon="chevron-left"]) {
   --_icon: var(--c-text-minimal);
   --_hover-icon: var(--c-primary-light);
 }
@@ -1118,6 +1123,15 @@ body .react-select__multi-value__remove:hover {
   background-color: var(--input-disabled-bg);
   opacity: .6;
 }
+
+/* circle inside the radio switch track */
+.custom-switch .custom-control-label:after {
+	background-color: var(--c-text-btn);
+}
+.custom-switch .custom-control-input:checked~.custom-control-label:after {
+  background-color: var(--c-surface-60);
+}
+
 
 /* ---------- Native checks (form-check-input) ---------- */
 .form-check-input { accent-color: var(--check-checked-bg); }  /* radio */
@@ -1548,14 +1562,20 @@ button.close:hover:not(:disabled):not(.disabled) {
 /* ---------- 8.1 Toolbar ---------- */
 
 .filtered-list-toolbar { background-color: var(--toolbar-bg); }
-.filtered-list-toolbar .clearable-text-field.form-control { background: var(--input-dark-bg); width: 400px; }
-
+@media (min-width: 1200px) { 
+.filtered-list-toolbar .clearable-text-field.form-control { background: var(--input-dark-bg); width: 400px; }}
 .page-size-selector .btn-secondary,
 .filtered-list-toolbar.has-selection.btn-toolbar .btn.btn-danger,
 .filtered-list-toolbar.btn-toolbar .btn {
   border-radius: 0px ;
   --_fw:
 }
+.filtered-list-toolbar.has-selection.btn-toolbar {
+	background-color: var(--c-bg);  /* --toolbar-bg doesnt work for whatever reason */
+	border-top-left-radius: 0;
+	border-top-right-radius: 0;
+}
+
 /* saved filters */
 .saved-filter-list-menu .input-group{
   margin-left: .5rem;
@@ -1639,6 +1659,7 @@ button.close:hover:not(:disabled):not(.disabled) {
   justify-self: end;
 }
 
+.tagger-container { width: 100%; }	
 body:has(.sidebar-pane:not(.hide-sidebar)) .pagination-index-container .paginationIndex { visibility: hidden; }
 }
 
@@ -1834,6 +1855,7 @@ body:has(.sidebar-pane:not(.hide-sidebar)) .pagination-index-container .paginati
 /* ---------- 8.8 Edit-selected dialog ---------- */
 
 .selected-items-info {
+  background: var(--c-bg);
   border-color: var(--c-surface-2);
 }
 /* edit-selected dialog (multi-set). It keeps its own local variables
@@ -1893,10 +1915,20 @@ body .studio-card,
 body .group-card,
 body .gallery-card,
 body .scene-card {
-  border-radius:0px;
-  border: 0px solid;
-  border-color: var(--media-card-border);
+  border: 1px solid transparent;
   box-shadow: none;
+  transition: var(--transition-colors);
+}
+
+.performer-card:hover,
+.studio-card:hover,
+.tag-card:hover,
+.group-card:hover,
+.gallery-card:hover,
+.image-card:hover,
+.scene-card:hover,
+.scene-marker-card:hover {
+  border-color: var(--media-card-hover-border);
 }
 
 /* .card-popovers .minimal.btn.btn-primary { font-weight: var(--fw-normal); } */
@@ -1943,7 +1975,7 @@ html body div#performer-count-tooltip.fade.show.tooltip.bs-tooltip-bottom {
 /*Card titles Hover effect*/
 .card .card-section-title .TruncatedText {
 /*   font-weight: var(--fw-normal) !important; */
-  /*font-size: 17px;*/               /* !!!!!!!!!!!!!!!!!!!!!!!!!!!!!! cause of the popovers misalignnment !!!!!!!!!!!!!!!!!!!!!!!!!!!!!! */
+  font-size: 17px;               /* !!!!!!!!!!!!!!!!!!!!!!!!!!!!!! cause of the popovers misalignnment !!!!!!!!!!!!!!!!!!!!!!!!!!!!!! */
   transition: var(--transition-colors)
 }
 .card .card-section-title .TruncatedText:hover {
@@ -1959,6 +1991,9 @@ html body div#performer-count-tooltip.fade.show.tooltip.bs-tooltip-bottom {
 .scene-card__details {
   margin-bottom: 0px
 }
+
+.tag-card hr,
+.studio-card hr { display: none }
 
 /*------------  Image Cards ------------ */
 .image-card .card-section-title {
@@ -2023,7 +2058,7 @@ html body div#performer-count-tooltip.fade.show.tooltip.bs-tooltip-bottom {
 /*-------------- Performer card ----------------*/
 
 .performer-card__country-flag { opacity: 0; transition: var(--transition-colors); }
- .performer-card:hover .performer-card__country-flag { opacity: 1 }
+.performer-card:hover .performer-card__country-flag { opacity: 1 }
 .performer-card__age {display: none; }
 .performer-card .gender-icon { display: none; }
 .performer-card .card-section { padding: .5rem .1rem .1rem .5rem; }
@@ -2033,6 +2068,9 @@ html body div#performer-count-tooltip.fade.show.tooltip.bs-tooltip-bottom {
 .performer-card .card-controls { z-index: 101 }
 .performer-card .card-section-title .TruncatedText { transition: var(--transition-colors); }
 .performer-card:hover .card-section-title .TruncatedText:hover { color: var(--rating-color); }
+.performer-card.zoom-undefined .TruncatedText {
+	-webkit-line-clamp: 1 !important;
+}
 
   /* Performer card background */
 /* --- Base overlay build --- */
@@ -2195,7 +2233,18 @@ img.performer-image {
 .detail-body .nav.nav-tabs {
 	padding-bottom: 0px
 }
+.nav-link[data-rb-event-key="scene-history-panel"],
+.nav-link[data-rb-event-key="scene-video-filter-panel"] {
+	display: none
+}
 .form-group.row .invalid-feedback.mt-n2 { margin-top: .5rem !important} /* "urls must be unique" feedback text */
+
+:is(.scene-tabs, .gallery-tabs, .image-tabs) .studio-logo {
+	transition: var(--transition-colors);
+}
+:is(.scene-tabs, .gallery-tabs, .image-tabs) .studio-logo:hover {
+	transform: scale(95%);
+}
 
 /* Queue viewer */
 #queue-viewer .current { background-color: transparent; }
@@ -2240,7 +2289,7 @@ img.performer-image {
 
 /* ------------  Scenes / Galleries / Images ------------  */
 .image-tabs, .tab-content, .gallery-tabs { scrollbar-width: none; }
-:is(.scene-tabs, .gallery-tabs, .image-tabs) .tab-content .row h6{ display: none; }      /* hides director, created/updated lines and labels */
+:is(.scene-tabs, .gallery-tabs, .image-tabs) .tab-content .row h6 { display: none; }      /* hides director, created/updated lines and labels */
 .row.justify-content-center:is(.scene-performers, .gallery-performers, .image-performers) { margin-top: 1rem; }
 .order-xl-first.order-last .resolution { margin-right: 1rem; }
 
@@ -2310,6 +2359,8 @@ img.performer-image {
 	#gallery-edit-details .edit-buttons-container.px-3.pt-3.row .dropdown-toggle.btn.btn-primary,
 	#image-edit-details .edit-buttons-container.px-3.pt-3.row .dropdown-toggle.btn.btn-primary { margin-right: 25px; }
 	
+  .gallery-performers .performer-card,
+	.image-performers .performer-card { width: 14.5rem; }   /* card border fully visible */
 }
 
 
@@ -2335,7 +2386,8 @@ body .gallery-divider .btn.btn-primary { border: transparent !important
 
 /* ------------ Groups / Performers / Studios / Tags ------------  */
 /* .detail-header h2 {font-size: 2.5rem;  font-weight: var(--fw-bold) } */
-.detail-header { background: var(--c-surface-1); }
+/* .detail-header { background: var(--c-surface-1); } */
+.detail-header { background: linear-gradient(0deg, var(--c-bg) 0%, var(--c-surface-1) 100%); } /* same as details/edit pages */
 .detail-header.edit,
 .detail-body .nav.nav-tabs { border-color: var(--c-surface-1); }
 .sticky.detail-header { background-color: var(--c-surface-2); }
@@ -2364,15 +2416,11 @@ body .gallery-divider .btn.btn-primary { border: transparent !important
   height: 100%;
 }
 
+#studio-page.row .detail-header.collapsed .detail-container .detail-header-image,
+#studio-page.row .detail-header .detail-container .detail-header-image,
 #tag-page.row .detail-header.collapsed .detail-container .detail-header-image .logo,
 #tag-page.row .detail-header .detail-container .detail-header-image .logo {
-  /*background: var(--c-card);*/
-  background: cyan;
-}
-#studio-page.row .detail-header.collapsed .detail-container .detail-header-image,
-#studio-page.row .detail-header .detail-container .detail-header-image {
-  /*background: var(--c-card);*/
-  background: cyan;
+  background: var(--c-card);
 }
 
 /* ---------- 10.3 Scene player: video.js skin and timeline scrubber ---------- */

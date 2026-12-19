@@ -481,4 +481,287 @@
       h(EditorButton, { key: "ppi-edit", performer: props.performer }),
     );
   });
+
+  // ---------- Detail-page performer grid (scene / gallery / image) ----------
+  // Settings: "replaceDetailCards" (on/off), "replaceMinCount" (replace when MORE than this
+  // many performers match) and "replaceGenders" (comma separated, blank = every performer)
+  const { Link } = libraries.ReactRouterDOM;
+
+  // "Trans-Female", "TRANSGENDER_FEMALE" and "transgender female" all become "transgenderfemale"
+  const genderKey = (g) =>
+    String(g ?? "")
+      .toLowerCase()
+      .replace(/[^a-z]/g, "")
+      .replace(/^trans(?!gender)/, "transgender");
+
+  function replaceRule(cfg) {
+    const c = cfg?.configuration?.plugins?.[PLUGIN_ID] ?? {};
+    return {
+      enabled: !!c.replaceDetailCards,
+      min: Number(c.replaceMinCount) || 0,
+      genders: new Set(
+        String(c.replaceGenders ?? "")
+          .split(",")
+          .map(genderKey)
+          .filter(Boolean),
+      ),
+    };
+  }
+
+  function shouldReplace(rule, performers) {
+    if (!rule.enabled || !performers.length) return false;
+    const count = rule.genders.size
+      ? performers.filter((p) => rule.genders.has(genderKey(p.gender))).length
+      : performers.length;
+    return count > rule.min;
+  }
+
+  // Same markup and classes as a popover row, so the popover styling applies unchanged
+  function PerformerTile({ performer, cfg }) {
+    const rating = performer.rating100;
+    const classes = [
+      "performer-tag-container",
+      performer.gender
+        ? `gender-${performer.gender.toLowerCase().replace(/_/g, "-")}`
+        : "",
+      rating
+        ? ratingClass(rating, cfg?.configuration?.ui?.ratingSystemOptions)
+        : "rating-none",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const to = `/performers/${performer.id}`;
+
+    return h(
+      "div",
+      { className: classes, style: overrideStyle(cfg, performer.id, rating) },
+      h(
+        Link,
+        { className: "performer-tag", to },
+        h("img", {
+          className: "image-thumbnail",
+          loading: "lazy",
+          alt: performer.name ?? "",
+          src: performer.image_path ?? "",
+        }),
+      ),
+      h(
+        "span",
+        { className: "tag-item tag-link d-block badge badge-secondary" },
+        h(Link, { to }, h("span", null, performer.name)),
+      ),
+    );
+  }
+
+  // rating first, then alphabetical
+  const byRatingThenName = (a, b) =>
+    (b.rating100 ?? 0) - (a.rating100 ?? 0) ||
+    String(a.name).localeCompare(String(b.name));
+
+  function PerformerGrid({ performers, cfg }) {
+    const sorted = [...performers].sort(byRatingThenName);
+    return h(
+      "div",
+      { className: "ppi-detail-grid" },
+      sorted.map((p) => h(PerformerTile, { key: p.id, performer: p, cfg })),
+    );
+  }
+
+  // The item's performers come from the same Find query the page uses (an Apollo cache hit)
+  const DETAIL_PAGES = {
+    scenes: { hook: utils.StashService.useFindScene, field: "findScene" },
+    galleries: {
+      hook: utils.StashService.useFindGallery,
+      field: "findGallery",
+    },
+    images: { hook: utils.StashService.useFindImage, field: "findImage" },
+  };
+
+  const makeSwap = ({ hook, field }) =>
+    function DetailSwap({ id, performer, ageFromDate, original }) {
+      const { data } = hook(id);
+      const { data: cfg } = GQL.useConfigurationQuery();
+      const performers = data?.[field]?.performers ?? [];
+      const replace = shouldReplace(replaceRule(cfg), performers);
+      if (!replace && performers.length < 2) return original;
+      // one card renders everything, the others render nothing
+      if (performer.id !== performers[0].id) return null;
+      if (replace) return h(PerformerGrid, { performers, cfg });
+      // otherwise keep the real cards, sorted rating first then alphabetically
+      const Card = PluginApi.components.PerformerCard;
+      return h(
+        React.Fragment,
+        null,
+        [...performers].sort(byRatingThenName).map((p) =>
+          h(Card, {
+            key: p.id,
+            performer: p,
+            ageFromDate,
+            __ppiSorted: true,
+          }),
+        ),
+      );
+    };
+
+  const DetailSwaps = Object.fromEntries(
+    Object.entries(DETAIL_PAGES).map(([kind, def]) => [kind, makeSwap(def)]),
+  );
+
+  // Original hooks always run (we wrap the rendered result); only detail pages get the wrapper
+  patch.after("PerformerCard", function (props, ...rest) {
+    const result = rest[rest.length - 1];
+    if (props.__ppiSorted) return result; // our own re-rendered cards
+    const m = window.location.pathname.match(
+      /\/(scenes|galleries|images)\/(\d+)(?:\/|$)/,
+    );
+    if (!m) return result;
+    return h(DetailSwaps[m[1]], {
+      id: m[2],
+      performer: props.performer,
+      ageFromDate: props.ageFromDate,
+      original: result,
+    });
+  });
+  // ---------- Scene-card performers (bottom left of the preview) ----------
+  // Settings: "cardPerformers" (on/off), "cardPerformersMax" (1-4, blank = 4,
+  // 0 = none) and "cardPerformersGenders" (comma separated, blank = every performer)
+  const { useApolloClient } = libraries.Apollo;
+  const CARD_MAX_CAP = 4;
+  const CARD_POOL = 12; // performers looked at per scene (one cached query each)
+
+  function cardRule(cfg) {
+    const c = cfg?.configuration?.plugins?.[PLUGIN_ID] ?? {};
+    const raw = c.cardPerformersMax;
+    const n =
+      raw === undefined || raw === null || raw === ""
+        ? CARD_MAX_CAP
+        : Number(raw);
+    return {
+      enabled: !!c.cardPerformers,
+      max: Math.min(
+        CARD_MAX_CAP,
+        Math.max(0, Number.isFinite(n) ? Math.floor(n) : CARD_MAX_CAP),
+      ),
+      genders: new Set(
+        String(c.cardPerformersGenders ?? "")
+          .split(",")
+          .map(genderKey)
+          .filter(Boolean),
+      ),
+    };
+  }
+
+  // Full performer records (rating, gender, image) for the scene's first
+  // CARD_POOL performers. Same query/variables as the popover rows, so the
+  // Apollo cache is shared with them.
+  function useCardPerformers(scenePerformers, enabled) {
+    const client = useApolloClient();
+    const ids = (scenePerformers ?? []).slice(0, CARD_POOL).map((p) => p.id);
+    const key = ids.join(",");
+    const [details, setDetails] = React.useState(null);
+
+    React.useEffect(() => {
+      if (!enabled || !ids.length || !GQL.FindPerformerDocument) {
+        setDetails(null);
+        return;
+      }
+      let alive = true;
+      Promise.all(
+        ids.map((id) =>
+          client
+            .query({ query: GQL.FindPerformerDocument, variables: { id } })
+            .then((r) => r.data?.findPerformer)
+            .catch(() => null),
+        ),
+      ).then((list) => alive && setDetails(list.filter(Boolean)));
+      return () => {
+        alive = false;
+      };
+    }, [key, enabled]);
+
+    return details;
+  }
+
+  function CardPerformers({ scene }) {
+    const { data: cfg } = GQL.useConfigurationQuery();
+    const rule = cardRule(cfg);
+    const details = useCardPerformers(
+      scene?.performers,
+      rule.enabled && rule.max > 0,
+    );
+    if (!rule.enabled || rule.max === 0 || !details) return null;
+
+    const matching = details
+      .filter(
+        (p) => !rule.genders.size || rule.genders.has(genderKey(p.gender)),
+      )
+      .sort(byRatingThenName);
+    if (!matching.length) return null;
+
+    const shown = matching.slice(0, rule.max);
+    const rest = matching.slice(rule.max);
+    // every performer counts when no gender rule is set, so use the scene's full total
+    const more = rule.genders.size
+      ? rest.length
+      : (scene.performers?.length ?? 0) - shown.length;
+
+    const ratingOpts = cfg?.configuration?.ui?.ratingSystemOptions;
+    const tile = (p) => {
+      const cls = [
+        "performer-tag-container",
+        p.gender ? `gender-${p.gender.toLowerCase().replace(/_/g, "-")}` : "",
+        p.rating100 ? ratingClass(p.rating100, ratingOpts) : "rating-none",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return h(
+        "div",
+        {
+          key: p.id,
+          className: cls,
+          style: overrideStyle(cfg, p.id, p.rating100),
+        },
+        h(
+          Link,
+          {
+            className: "performer-tag",
+            to: `/performers/${p.id}`,
+            title: p.name,
+          },
+          h("img", {
+            className: "image-thumbnail",
+            loading: "lazy",
+            alt: p.name ?? "",
+            src: p.image_path ?? "",
+          }),
+        ),
+      );
+    };
+
+    return h(
+      "div",
+      { className: "ppi-card-performers" },
+      shown.map(tile),
+      more > 0 &&
+        h(
+          "span",
+          {
+            className: "ppi-card-more",
+            title: rest.map((p) => p.name).join(", "),
+          },
+          `+${more}`,
+        ),
+    );
+  }
+
+  patch.after("SceneCard.Overlays", function (props, ...rest) {
+    const result = rest[rest.length - 1];
+    if (!props.scene) return result;
+    return h(
+      React.Fragment,
+      null,
+      result,
+      h(CardPerformers, { scene: props.scene }),
+    );
+  });
 })();

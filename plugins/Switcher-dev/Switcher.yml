@@ -1,6 +1,6 @@
 name:  Switcher-dev
 description: Adds a dropdown to the navbar enabling theme, color and various css customization.
-version: 2.0
+version: 2.1.0
 ui:
     javascript:
         -  Switcher-core.js

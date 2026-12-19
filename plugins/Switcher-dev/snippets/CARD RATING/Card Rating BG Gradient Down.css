@@ -3,10 +3,13 @@
 .studio-card:has(.rating-banner),
 .image-card:has(.rating-banner) {
 	background: linear-gradient(0deg, color-mix(in srgb, var(--c-bg) 0%, transparent) 0%, var(--rating-color) 180%) !important;
+	background-repeat: no-repeat !important;
 }
 .group-card:has(.rating-banner) {
 	background: linear-gradient(0deg, color-mix(in srgb, var(--c-bg) 0%, transparent) 0%, var(--rating-color) 50%) !important;
+	background-repeat: no-repeat !important;
 }
 .performer-card:has(.rating-banner) {
 	background: linear-gradient(0deg, color-mix(in srgb, var(--c-bg) 100%, transparent) 1%, var(--rating-color) 30%) !important;
+	background-repeat: no-repeat !important;
 }

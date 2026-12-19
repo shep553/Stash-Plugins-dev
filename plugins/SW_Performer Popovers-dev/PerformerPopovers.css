@@ -36,7 +36,7 @@
 	background: linear-gradient(0deg, color-mix(in srgb, #000 0%, rgb(0 0 0 / 0)) 0%, var(--rating-color) 100%);
 }
 
-.hover-popover-content .performer-tag-container a.performer-tag:after {
+:is(.hover-popover-content, .ppi-detail-grid) .performer-tag-container a.performer-tag:after {
   position: absolute;
   right: 0px;
   top: 0px;
@@ -73,6 +73,7 @@
   --ppi-pad: 0.5rem;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--ppi-gap);
   padding: var(--ppi-pad);
   box-sizing: border-box;
@@ -82,7 +83,7 @@
 }
 
 
-.hover-popover-content .performer-tag-container {
+:is(.hover-popover-content, .ppi-detail-grid) .performer-tag-container {
   --ppi-x: 50%;     /* focal point, horizontal */
   --ppi-y: 2%;     /* focal point, vertical (upper third) */
   --ppi-zoom: 2.5;
@@ -98,7 +99,7 @@
 }
 
 
-.hover-popover-content .performer-tag-container.tag-item {
+:is(.hover-popover-content, .ppi-detail-grid) .performer-tag-container.tag-item {
   max-width: 100%;
   margin-top: 0.25rem;
   overflow: hidden;
@@ -106,7 +107,7 @@
   white-space: nowrap;
 }
 
-.hover-popover-content .performer-tag-container a.performer-tag {
+:is(.hover-popover-content, .ppi-detail-grid) .performer-tag-container a.performer-tag {
   display: block;
   flex: none;
   width: var(--ppi-size);
@@ -117,7 +118,7 @@
   border-radius: 50%;
 }
 
-.hover-popover-content .performer-tag-container a.performer-tag img {
+:is(.hover-popover-content, .ppi-detail-grid) .performer-tag-container a.performer-tag img {
   display: block;
   width: 100%;
   height: 100%;
@@ -300,4 +301,110 @@
 
 .performer-head .details-edit.mb-2 button.btn.btn-secondary {
 	display: none;
+}
+
+/* ---------- Detail-page performer grid (scene / gallery / image) ---------- */
+.ppi-detail-grid {
+  --ppi-size: 7rem;   /* circle diameter */
+  --ppi-cell: 10rem;  /* width of each performer cell */
+  --ppi-gap: .5rem;
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--ppi-gap);
+  max-width: 100%;
+  padding: 1rem 0;
+	padding-right: 1rem;
+}
+
+.ppi-detail-grid .performer-tag-container a.performer-tag {
+  position: relative;
+  isolation: isolate;
+}
+
+/* ---------- Scene-card performers (bottom left of the preview) ---------- */
+.ppi-card-performers {
+  --ppi-size: 2rem;         /* circle diameter */
+  --ppi-card-offset: .6rem; /* distance from the bottom edge (clears the resume bar) */
+  position: absolute;
+  left: 0.5rem;
+  bottom: var(--ppi-card-offset);
+  z-index: 3;
+  display: flex;
+	flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  filter: drop-shadow(0px 0px 2px var(--c-bg));
+  transition: opacity 0.3s ease-in-out;
+}
+/* hidden while the card is hovered, back when the cursor is over them */
+.scene-card:hover .ppi-card-performers:not(:hover) {
+  opacity: 0;
+}
+
+/* same crop as the popovers */
+.ppi-card-performers .performer-tag-container {
+  --ppi-x: 50%;
+  --ppi-y: 2%;
+  --ppi-zoom: 2.5;
+  --ppi-rotate: 0deg;
+  flex: none;
+}
+.ppi-card-performers .performer-tag-container a.performer-tag {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  box-sizing: border-box;
+  flex: none;
+  width: var(--ppi-size);
+  height: var(--ppi-size);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.ppi-card-performers .performer-tag-container a.performer-tag:after {
+  position: absolute;
+  right: 0;
+  top: 0;
+  content: "";
+  width: 100%;
+  height: 100%;
+  background-image: linear-gradient(0deg, #000 100%, var(--rating-color) 100%);
+  z-index: -1;
+}
+.ppi-card-performers .performer-tag-container a.performer-tag img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: var(--ppi-fit, cover);
+  object-position: var(--ppi-x) var(--ppi-y);
+  transform: translate(calc(50% - var(--ppi-x)), calc(50% - var(--ppi-y))) rotate(var(--ppi-rotate)) translate(calc(var(--ppi-x) - 50%), calc(var(--ppi-y) - 50%)) scale(var(--ppi-zoom));
+  transform-origin: var(--ppi-x) var(--ppi-y);
+}
+
+.ppi-card-more {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--ppi-size);
+  height: var(--ppi-size);
+  padding: 0 0.4rem;
+  border-radius: var(--ppi-size);
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
 }

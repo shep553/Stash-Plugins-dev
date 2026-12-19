@@ -1,17 +1,21 @@
-.performer-card:has(.rating-banner),
-.studio-card:has(.rating-banner),
-.group-card:has(.rating-banner),
-.gallery-card:has(.rating-banner),
-.image-card:has(.rating-banner),
-.scene-card:has(.rating-banner) {
-   border: 1px solid var(--rating-color);
+.performer-card,
+.studio-card,
+.tag-card,
+.group-card,
+.gallery-card,
+.image-card,
+.scene-card, 
+.scene-marker-card {
+   border-color: var(--media-card-border) !important;
 }
 
 .performer-card:hover,
 .studio-card:hover,
+.tag-card:hover,
 .group-card:hover,
 .gallery-card:hover,
 .image-card:hover,
-.scene-card:hover {
-  border-color: var(--media-card-border-hover);
+.scene-card:hover,
+.scene-marker-card:hover  {
+  border-color: var(--media-card-hover-border) !important;
 }

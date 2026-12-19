@@ -1,0 +1,9 @@
+.top-nav .nav-link .svg-inline--fa { 
+	transition: var(--transition-colors);
+}
+.top-nav .nav-link .svg-inline--fa { 
+	color: var(--c-primary);
+}
+.top-nav .nav-link:hover .svg-inline--fa { 
+	color: var(--c-primary-light);
+}

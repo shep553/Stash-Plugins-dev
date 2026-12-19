@@ -101,7 +101,6 @@
 	background: transparent !important;
 }
 
-
 .main.container-fluid:not(:has(:is(.gallery-tabs) .rating-stars [title="0"]))  .gallery-container .image-card {
 	background: transparent
 }

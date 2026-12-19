@@ -1,6 +1,6 @@
 name: SW_Gallery Wall Mosaic-dev
 description: Changes galleries wall view to a mosaic layout
-version: 2.0
+version: 2.0.0
 settings:
   horizontalMasonry:
     displayName: Horizontal Masonry

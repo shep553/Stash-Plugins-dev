@@ -30,5 +30,5 @@
 .scene-marker-card:hover .scene-card-preview,
 .gallery-card:hover .thumbnail-section,
 .image-card:hover .thumbnail-section {
-	border-color: var(--media-card-border-hover);
+	border-color: var(--media-card-hover-border);
 }

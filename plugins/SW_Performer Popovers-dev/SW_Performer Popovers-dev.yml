@@ -1,6 +1,6 @@
 name: SW_Performer Popovers-dev
 description: Adds gender and rating classes to .performer-tag-container in card hover popovers, with a circular image crop and an in-page editor
-version: 0.6.0
+version: 1.0.0
 ui:
   javascript:
     - PerformerPopovers.js
@@ -11,3 +11,27 @@ settings:
     displayName: Preview as editor trigger
     description: Open the image editor from a popover-style preview left of the performer name instead of the crop button on the header image
     type: BOOLEAN
+  replaceDetailCards:
+    displayName: Replace performer cards on scene, gallery and image pages
+    description: Show the popover-style performer grid instead of the performer cards when the rule below is met
+    type: BOOLEAN
+  replaceMinCount:
+    displayName: Replace when more than this many performers match
+    description: Counts only the genders above (every performer if that is blank). 0 always replaces.
+    type: NUMBER
+  replaceGenders:
+    displayName: Genders to count
+    description: 'Comma separated, any of: female, male, trans-female, trans-male, non-binary, intersex. Blank counts every performer.'
+    type: STRING
+  cardPerformers:
+    displayName: Performers on scene cards
+    description: Shows the top performers (rating first) at the bottom left of scene card previews. Hidden while the card is hovered.
+    type: BOOLEAN
+  cardPerformersMax:
+    displayName: Scene cards - max performers
+    description: 1 to 4 (blank = 4). Any further matching performers are summed up in a +N chip. 0 shows none.
+    type: NUMBER
+  cardPerformersGenders:
+    displayName: Scene cards - genders to show
+    description: 'Comma separated, any of: female, male, trans-female, trans-male, non-binary, intersex. Blank shows every performer.'
+    type: STRING

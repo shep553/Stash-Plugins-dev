@@ -779,17 +779,38 @@
   // The <h5> holds pretitleIcon (gender icon) + TruncatedText(title). The title
   // prop is only the text, so the rating rides along with pretitleIcon: both end
   // up as direct children of the row, and the CSS moves it to the right edge.
+  //
+  // Other plugins may wrap the card (PerformerPopovers does on detail pages and
+  // keeps the real card in `original`), so find the GridCard element inside the
+  // result instead of assuming the result is the card.
+  function addInlineRating(node, performer, depth = 0) {
+    if (!React.isValidElement(node) || depth > 3) return node;
+    const p = node.props || {};
+
+    // the GridCard element
+    if ("image" in p && "popovers" in p) {
+      return React.cloneElement(node, {
+        pretitleIcon: h(
+          React.Fragment,
+          null,
+          p.pretitleIcon,
+          h(PerformerInlineRating, { performer }),
+        ),
+      });
+    }
+
+    // a wrapper: look through its element-valued props (e.g. `original`)
+    for (const key of Object.keys(p)) {
+      const v = p[key];
+      if (!React.isValidElement(v)) continue;
+      const r = addInlineRating(v, performer, depth + 1);
+      if (r !== v) return React.cloneElement(node, { [key]: r });
+    }
+    return node;
+  }
+
   PluginApi.patch.after("PerformerCard", function (props, ...rest) {
-    const el = rest[rest.length - 1];
-    if (!React.isValidElement(el)) return el;
-    return React.cloneElement(el, {
-      pretitleIcon: h(
-        React.Fragment,
-        null,
-        el.props.pretitleIcon,
-        h(PerformerInlineRating, { performer: props.performer }),
-      ),
-    });
+    return addInlineRating(rest[rest.length - 1], props.performer);
   });
 
   // ---- Tag/studio card grids: custom zoom widths (when the overlay is on) ----

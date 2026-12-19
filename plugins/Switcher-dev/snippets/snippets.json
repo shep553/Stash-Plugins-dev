@@ -237,7 +237,11 @@
       }
     },
     {
-      "file": "CARD HOVER EFFECTS/Zoom.css",
+      "file": "CARD HOVER EFFECTS/Card Zoom.css",
+      "scopes": "scopes-1"
+    },
+    {
+      "file": "CARD HOVER EFFECTS/Thumbnail Zoom.css",
       "scopes": "scopes-1"
     },
     {
@@ -505,6 +509,9 @@
     },
     {
       "file": "MISC/Remove Nav Underline.css"
+    },
+    {
+      "file": "MISC/Colorize Top Nav Icons.css"
     },
     {
       "file": "MISC/Details Bordered.css"

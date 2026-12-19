@@ -18,7 +18,7 @@
   --ts-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   --ts-transition-speed: .5s;
 	--ts-transition-speed-medium: 1s;
-  --ts-transition-speed-fast: .25s;
+  --ts-transition-speed-fast: .3s;
   --ts-border-radius: 6px;
   --ts-spacing-unit: 8px;
 }
@@ -277,6 +277,10 @@
   text-shadow: none;
 }
 
+.theme-switcher__color-input:hover {
+	cursor: pointer
+}
+
 /* Individual color reset button */
 .theme-switcher__color-reset {
   width: 24px;
@@ -305,7 +309,7 @@
   cursor: pointer;
   font-size: 13px;
   padding: 0 2px;
-  transition: opacity var(--ts-transition-speed-fast);
+  transition: all var(--ts-transition-speed-fast);
   flex-shrink: 0;
   color: #fff;
 }
@@ -646,23 +650,7 @@ input.theme-switcher__var-input[type="text"] {
 
 
 /* Disable all snippets button */
-.theme-switcher__disable-all {
-  display: block;
-  width: 80%;
-  margin: 15px auto calc(var(--ts-spacing-unit) / 2);
-  padding: 6px 0 10px;
-  background: var(--c-surface-3);
-  color: var(--ts-text-primary);
-  border: none;
-  border-radius: var(--ts-border-radius);
-  font-weight: 600;
-  cursor: pointer;
-  transition: color var(--ts-transition-speed-fast);
-}
 
-.theme-switcher__disable-all:hover {
-  color: var(--ts-text-error);
-}
 
 
 /* ============================================================================
@@ -816,9 +804,6 @@ input.theme-switcher__var-input[type="text"] {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 0 0 10px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 .theme-switcher__mode-row {
   display: flex;
@@ -851,10 +836,42 @@ input.theme-switcher__var-input[type="text"] {
   background: var(--c-primary, #137cbd);
   color: var(--c-text-btn, #fff);
 }
-/* Sits under the switch; keeps the shared group-reset look but tighter */
-.theme-switcher__mode-relink {
-  margin: 2px auto 0;
-  padding-bottom: 8px;
+/* Toolbar at the top of a section: optional mode switch, then action buttons side by side, closed off by a separator */
+.theme-switcher__toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.theme-switcher__snippets > .theme-switcher__toolbar {
+  margin: 6px 4px 10px;
+}
+.theme-switcher__actions {
+  display: flex;
+  gap: 8px;
+}
+.theme-switcher__action-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px 8px;
+  background: var(--c-surface-3);
+  color: var(--ts-text-primary);
+  border: none;
+  border-radius: var(--ts-border-radius);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color var(--ts-transition-speed-fast);
+}
+.theme-switcher__action-btn:hover {
+  color: var(--ts-text-accent, var(--c-primary-light));
+}
+.theme-switcher__action-btn--danger:hover {
+  color: var(--ts-text-error);
 }
 
 /* Rows currently following a base color (no override of their own)*/

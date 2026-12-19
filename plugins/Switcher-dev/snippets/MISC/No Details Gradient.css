@@ -1,13 +1,8 @@
-.main.container-fluid:has(.scene-tabs, .image-tabs, .gallery-tabs, #create-scene-page) {
-  background: var(--c-bg);
+.main.container-fluid:has(:is(.scene-tabs, .image-tabs, .gallery-tabs) .rating-stars [title="0"]) {
+  background: var(--c-bg) !important;
 }
 
-#queue-viewer .queue-controls,
-#scene-edit-details .edit-buttons-container {
-  background: var(--c-bg);
-}
-
-.detail-header.edit.full-width,
-.detail-header.edit.collapsed {
-	background: var(--c-bg);
+.detail-header.full-width:has(.rating-stars [title="0"]),
+.detail-header.collapsed:has(.rating-stars [title="0"]) {
+	background: var(--c-bg) !important;
 }

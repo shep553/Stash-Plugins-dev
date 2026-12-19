@@ -1,16 +1,19 @@
 .performer-card,
 .group-card {
     background: linear-gradient(0deg, var(--media-card-bg) 0%, transparent 15%) !important;
+    background-repeat: no-repeat !important;
 }
 .scene-marker-card,
 .scene-card {
     background: linear-gradient(0deg, var(--media-card-bg) 0%, transparent 40%) !important;
+    background-repeat: no-repeat !important;
 }
 .tag-card,
 .studio-card,
 .gallery-card,
 .image-card {
     background: linear-gradient(0deg, var(--media-card-bg) 20%, transparent 100%) !important;
+    background-repeat: no-repeat !important;
 }
 
 /* switcher: global */

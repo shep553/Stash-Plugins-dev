@@ -97,6 +97,7 @@
     relinkBtn: null,
     basesGroup: null,
     basesInner: null,
+    snippetToolbar: null,
     baseNames: [],
   };
   let searchSnapshot = null;
@@ -162,6 +163,14 @@
       value,
       meta,
     });
+
+  // Closes every group / category / snippet panel inside `root`.
+  const collapseAll = (root) =>
+    root
+      .querySelectorAll(
+        '.theme-switcher__collapsible-body[data-expanded="true"], .theme-switcher__collapsible-chevron[data-expanded="true"]',
+      )
+      .forEach((el) => el.setAttribute("data-expanded", "false"));
 
   // Snippet rebuilds used to collapse every category and panel. Remember what was open.
   const captureOpen = (root) => ({
@@ -400,7 +409,7 @@
         "button",
         {
           class:
-            "theme-switcher__color-group-reset theme-switcher__mode-relink",
+            "theme-switcher__action-btn theme-switcher__action-btn--danger",
           title:
             "Clear per-color overrides so the base colors drive everything",
           style: { display: "none" },
@@ -426,7 +435,15 @@
             modeButton("linked", "Linked"),
           ),
         ),
-        refs.relinkBtn,
+      );
+      const collapseBtn = h(
+        "button",
+        {
+          class: "theme-switcher__action-btn",
+          title: "Collapse all groups",
+          onClick: () => collapseAll(wrapper),
+        },
+        "Collapse all",
       );
 
       // Inside the wrapper, not beside it: .theme-switcher__section-content is a
@@ -434,7 +451,17 @@
       const wrapper = h(
         "div",
         { class: "theme-switcher__colors" },
-        refs.modeBar,
+        h(
+          "div",
+          { class: "theme-switcher__toolbar" },
+          refs.modeBar,
+          h(
+            "div",
+            { class: "theme-switcher__actions" },
+            refs.relinkBtn,
+            collapseBtn,
+          ),
+        ),
       );
       // Base colors: rows are (re)built per theme by syncLinkedUI, shown in linked mode only.
       refs.basesGroup = UIManager.createVarGroup({
@@ -697,12 +724,49 @@
           UIManager.filterSnippets(search.value.trim().toLowerCase()),
       });
 
+      const list = h("div", { class: "theme-switcher__snippets-list" });
+      refs.snippetToolbar = h(
+        "div",
+        { class: "theme-switcher__toolbar" },
+        h(
+          "div",
+          { class: "theme-switcher__actions" },
+          h(
+            "button",
+            {
+              class:
+                "theme-switcher__action-btn theme-switcher__action-btn--danger",
+              onClick: () => {
+                SnippetManager.disableAll();
+                UIManager.buildSnippetUI();
+                crossTabSync.broadcast("all-snippets-disabled", {});
+              },
+            },
+            "Disable All",
+          ),
+          h(
+            "button",
+            {
+              class: "theme-switcher__action-btn",
+              title: "Collapse all categories and snippets",
+              onClick: () => {
+                collapseAll(list);
+                // an active search would otherwise restore its old open set
+                if (searchSnapshot) searchSnapshot = new Set();
+              },
+            },
+            "Collapse all",
+          ),
+        ),
+      );
+
       content.append(
         h(
           "div",
           { class: "theme-switcher__snippets" },
           search,
-          h("div", { class: "theme-switcher__snippets-list" }),
+          refs.snippetToolbar,
+          list,
         ),
       );
       return section;
@@ -741,6 +805,8 @@
       const wasOpen = captureOpen(root);
 
       container.innerHTML = "";
+      if (refs.snippetToolbar)
+        refs.snippetToolbar.style.display = state.snippets.length ? "" : "none";
 
       if (!state.snippets.length) {
         container.append(
@@ -776,20 +842,6 @@
           fragment.append(UIManager.createSnippet(snippet));
       }
 
-      fragment.append(
-        h(
-          "button",
-          {
-            class: "theme-switcher__disable-all",
-            onClick: () => {
-              SnippetManager.disableAll();
-              UIManager.buildSnippetUI();
-              crossTabSync.broadcast("all-snippets-disabled", {});
-            },
-          },
-          "Disable All Snippets",
-        ),
-      );
       container.append(fragment);
 
       // Pinned snippets move into the Custom Colors section.

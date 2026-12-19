@@ -142,7 +142,7 @@
       { name: "--c-primary-light", label: "Accent Light" },
       { name: "--media-card-hover", label: "Card Hover" },
       { name: "--media-card-border", label: "Card Border" },
-      { name: "--media-card-border-hover", label: "Card Border Hover" },
+      { name: "--media-card-hover-border", label: "Card Border Hover" },
       { name: "--c-danger", label: "Error" },
       { name: "--c-danger-light", label: "Error Light" },
       { name: "--c-success", label: "Success" },

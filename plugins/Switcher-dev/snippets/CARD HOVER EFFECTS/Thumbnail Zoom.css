@@ -1,0 +1,30 @@
+.scene-marker-card .scene-card-preview,
+.image-card-preview,
+.studio-card-image,
+.gallery-card-cover,
+.group-card .thumbnail-section,
+.scene-card .scene-card-preview {
+  transform: scale(.99);
+  transition: var(--transition-colors);
+}
+.performer-card-image {
+  transform: scale(.98);
+  transition: all .5s ease-in-out;
+}
+.tag-card-image {
+  transform: scale(.99);
+  transition: all .3s ease-in-out !important;
+}
+
+.scene-marker-card:hover .scene-card-preview,
+.image-card:hover .image-card-preview,
+.tag-card:hover .tag-card-image,
+.studio-card:hover .studio-card-image,
+.gallery-card:hover .gallery-card-cover,
+.group-card:hover .thumbnail-section,
+.scene-card:hover .scene-card-preview {
+  transform: scale(1.03)
+}
+.performer-card:hover .performer-card-image {
+  transform: scale(1)
+}

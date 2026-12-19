@@ -34,8 +34,8 @@
   "_schemeDefaults": {
     "CMD": {
       "--c-primary-light": "var(--c-primary-01)",
-      "--media-card-border": "transparent",
-      "--media-card-border-hover": "var(--c-surface-3)",
+      "--media-card-border": "var(--c-surface-3)",
+      "--media-card-hover-border": "transparent",
       "--media-card-hover": "var(--c-surface-3)",
       "--c-danger": "#c82424",
       "--c-danger-light": "#db3737",
@@ -71,7 +71,7 @@
   },
   "_linked": {
     "CMD": {
-      "bases": [{ "name": "--c-surface-base", "label": "Surface" }],
+      "bases": [{ "name": "--c-surface-base", "label": "Base" }],
       "vars": {
         "--c-bg": "var(--c-surface-20)",
         "--c-card": "var(--c-surface-30)",

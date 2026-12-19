@@ -247,6 +247,10 @@
   -webkit-line-clamp: 1 !important;
 }
 
+/* tall enough for descenders (g, y, p) inside the clamp's overflow:hidden */
+:is(.scene-card, .gallery-card, .image-card, .scene-marker-card) .card-section-title .TruncatedText {
+  line-height: 1.3;
+}
 
 /* =====================================================================
    6. SCENE PREVIEW

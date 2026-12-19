@@ -4,8 +4,7 @@
 .gallery-card:has(.rating-banner),
 .image-card:has(.rating-banner),
 .scene-card:has(.rating-banner) {
-   box-shadow: 0 0 0px 3px var(--rating-color);
-	transition: box-shadow ease-in-out .3s !important;
+   border-color: var(--rating-color) !important;
 }
 
 .performer-card:hover,
@@ -14,5 +13,5 @@
 .gallery-card:hover,
 .image-card:hover,
 .scene-card:hover {
-   box-shadow: 0 0 0px 3px transparent;
+  border-color: var(--media-card-hover-border) !important;
 }

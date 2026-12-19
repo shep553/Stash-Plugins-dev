@@ -1,6 +1,6 @@
 name: SW_MediaCards-dev
 description: Scene/gallery/image/marker cards with studio logos and placeholders, tag and studio overlay cards, group/performer popover buttons, and inline performer ratings.
-version: 1.0
+version: 1.0.0
 url: https://github.com/stash-community/stash-plugins
 settings:
   useInitials:
