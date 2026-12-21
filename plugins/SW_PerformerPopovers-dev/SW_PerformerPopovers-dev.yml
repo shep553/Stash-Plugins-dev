@@ -1,4 +1,4 @@
-name: SW_Performer Popovers-dev
+name: SW_PerformerPopovers-dev
 description: Adds gender and rating classes to .performer-tag-container in card hover popovers, with a circular image crop and an in-page editor
 version: 1.0.0
 ui:

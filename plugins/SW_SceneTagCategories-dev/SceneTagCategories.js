@@ -10,7 +10,7 @@
   const { useState, useEffect, useMemo, useCallback } = React;
 
   // Must match the .yml filename (plugin id).
-  const PLUGIN_ID = "SceneTagCategories";
+  const PLUGIN_ID = "SW_SceneTagCategories";
   const TAB_KEY = "scene-tag-categories";
   const TAB_LABEL = "Quick Tags";
   const SEARCH_THRESHOLD = 25; // show filter box above this many displayed tags

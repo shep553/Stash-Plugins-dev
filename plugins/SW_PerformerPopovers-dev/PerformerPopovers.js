@@ -34,7 +34,7 @@
     return `rating-100-${Math.trunc(rating100 / 5)}`;
   }
 
-  const PLUGIN_ID = "SW_Performer Popovers-dev";
+  const PLUGIN_ID = "SW_PerformerPopovers-dev";
 
   // Plugin config key "imageOverrides" (JSON string, written by the editor; not a visible setting):
   // {"30": {"x": 50, "y": 10, "zoom": 2, "rotate": 0, "fit": "cover"}}

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const PLUGIN_ID = "SW_Gallery Wall Mosaic-dev";
+  const PLUGIN_ID = "SW_GalleryWallMosaic-dev";
 
   const defaultConfig = {
     horizontalMasonry: false,

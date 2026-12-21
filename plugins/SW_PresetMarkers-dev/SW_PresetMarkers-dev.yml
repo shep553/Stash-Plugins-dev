@@ -1,4 +1,4 @@
-name: SW_Preset Markers-dev
+name: SW_PresetMarkers-dev
 description: A user-configurable list of one-click marker presets (title, primary tag, extra tags). You just supply the timestamp.
 version: 1.1.0
 ui:

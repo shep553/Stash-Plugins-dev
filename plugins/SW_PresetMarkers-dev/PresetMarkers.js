@@ -5,7 +5,7 @@
   const React = PluginApi.React;
   const { useState, useEffect, useCallback } = React;
 
-  const PLUGIN_ID = "SW_Preset Markers-dev"; // must match the .yml filename stem (Stash derives the id from it, not a manifest field)
+  const PLUGIN_ID = "SW_PresetMarkers-dev"; // must match the .yml filename stem (Stash derives the id from it, not a manifest field)
 
   // Using a raw fetch to Stash's /graphql endpoint rather than guessing the
   // shape of PluginApi.GQL, since that's a generated client whose exact
