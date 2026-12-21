@@ -1,6 +1,6 @@
 # Stash Plugins
 
-A collection of plugins for [Stash](https://github.com/stashapp/stash.
+  A collection of plugins for [Stash](https://github.com/stashapp/stash).
 
 ## Plugins
 
