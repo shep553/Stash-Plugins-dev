@@ -3,7 +3,7 @@
 A Stash UI plugin that adds a dropdown to the navbar for switching themes and color schemes, editing the theme's colors live, toggling optional CSS snippets, and saving the whole setup as favorites.
 
 For the full look you'll need the SW_MediaCards plugin as well, though it's not completely necessary. 
-- Cards with no description or studio or date or performers, etc and any combination thereof automatically fill more of the card for a fuller look, while keeping the cards more compact.
+- Cards with no description/studio/date/performers, etc and any combination thereof automatically fill more of the card for a fuller look, while keeping the cards more compact.
 - Button row is moved next to the date to make the cards smaller. The organized indicator changes to a colored background behind the button row. No background color = not organized. 
 - Studios with no logo get a placeholder, either a square card with initials or just the name. 
 - Snippets in Switcher can move the logo back to the preview or set the number of lines for titles for example.
@@ -41,6 +41,8 @@ SW_Gallery Wall Mosaic does what it says on the tin. Changes galleries wall view
 - Optional CSS files you can switch on and off, grouped into categories, with search.
 - A snippet can define scopes (for example whole page, scene cards, performer cards), a separate "global styles" part, and adjustable variables (color, number, select, text).
 - Pin a snippet to move it into the Custom Colors section for quick access.
+
+![snippets](https://raw.githubusercontent.com/shep553/Stash-Plugins-dev/refs/heads/main/screenshots/snippets.png)
 
 **Favorites**
 - Save up to 4 named favorites. Each stores your color overrides (including the base colors and the color mode) and which snippets are on, with their scopes and variable values.
