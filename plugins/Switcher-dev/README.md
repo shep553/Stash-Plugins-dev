@@ -29,7 +29,7 @@ SW_Gallery Wall Mosaic does what it says on the tin. Changes galleries wall view
 - Rows you've changed (or that follow a changed parent) are marked as modified and get a reset button. There are reset buttons per color, per group and for all main colors.
 - Pin colors as swatches in the picker. Pins are shared across themes.
 
-![color picker](screenshots/main colors.png)
+![color picker](/screenshots/main colors.png)
 
 **Linked mode (base colors)**
 - For schemes that define it, a **Color mode** switch toggles between **Individual** (each color is its own value) and **Linked** (a few base colors drive the rest through CSS relative colors such as `oklch(from var(--c-surface-base) 20% c h)`).
