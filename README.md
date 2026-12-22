@@ -14,7 +14,7 @@
   - Changes galleries wall view to a mosaic layout, either horizontally or vertically justified with adjustable gutter size.
 
 - [SW_Mask Description-dev](https://github.com/shep553/Stash-Plugins-dev/tree/main/plugins/SW_MaskDescription-dev)
-  - Masks and on hover smoothly expands scene/gallery descriptions that exceed an adjustable line number.
+  - Masks, and on hover smoothly expands scene/gallery detail page descriptions that exceed an adjustable line number.
   
 - [SW_Performer Popovers-dev](https://github.com/shep553/Stash-Plugins-dev/tree/main/plugins/SW_PerformerPopovers-dev)
   - Adds gender and rating classes to .performer-tag-container in card hover popovers, with a circular image crop (avatars) and an in-page editor at the performer page. Can optionally replace the performer cards in detail pages. Also add avatars to scene cards (experimental).

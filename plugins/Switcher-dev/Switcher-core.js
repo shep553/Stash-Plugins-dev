@@ -115,9 +115,9 @@
   const CONFIG = {
     maxFavorites: 4,
     saveDelay: 500,
-    // Re-injects our live config into Stash's own configurePlugin calls.
-    // Should be redundant now that saves patch Apollo's cache; see StorageManager.
-    legacyOverwriteGuard: false,
+    // Replaces the input of Stash's own configurePlugin calls for our ID with our live config.
+    // Needed because Stash's settings page saves from a snapshot taken at page load.
+    legacyOverwriteGuard: true,
     // Served by Stash from the plugin's `assets:` map (see the yml). The old
     // layout was /custom/assets/themes/, /custom/assets/snippets/, /custom/coloris/.
     dirs: {
@@ -134,17 +134,17 @@
     editableVars: [
       { name: "--c-bg", label: "Page Background" },
       { name: "--c-card", label: "Card Background" },
-      { name: "--c-surface-1", label: "Navbar" },
-      { name: "--c-surface-2", label: "Navbar Grey (Dark)" },
-      { name: "--c-surface-3", label: "Navbar Grey" },
-      { name: "--c-tag-chips", label: "Tags/Text Grey" },
-      { name: "--c-primary", label: "Accent" },
-      { name: "--c-primary-light", label: "Accent Light" },
+      { name: "--c-surface-1", label: "Surface-1" },
+      { name: "--c-surface-2", label: "Surface-2" },
+      { name: "--c-surface-3", label: "Surface-3" },
+      { name: "--c-tag-chips", label: "Tag Chips" },
+      { name: "--c-primary", label: "Primary" },
+      { name: "--c-primary-light", label: "Primary Light" },
       { name: "--media-card-hover", label: "Card Hover" },
       { name: "--media-card-border", label: "Card Border" },
       { name: "--media-card-hover-border", label: "Card Border Hover" },
-      { name: "--c-danger", label: "Error" },
-      { name: "--c-danger-light", label: "Error Light" },
+      { name: "--c-danger", label: "Danger" },
+      { name: "--c-danger-light", label: "Danger Light" },
       { name: "--c-success", label: "Success" },
       { name: "--c-success-light", label: "Success Light" },
       { name: "--c-info", label: "Info" },
@@ -159,22 +159,22 @@
       },
       {
         id: "ratingtext",
-        label: "Rating Text",
-        resetLabel: "Reset Rating Text",
+        label: "Rating Text (transparent BG)",
+        resetLabel: "Reset",
         scope: "global",
         vars: stars("--rating-text-color", String),
       },
       {
         id: "ratingsolidbg",
-        label: "Rating Solid BG Text",
-        resetLabel: "Reset Rating Solid BG Text",
+        label: "Rating Text (solid BG)",
+        resetLabel: "Reset",
         scope: "global",
         vars: stars("--rating-solidbg-color", String),
       },
       {
         id: "button",
-        label: "Button Colors",
-        resetLabel: "Reset Button Colors",
+        label: "Primary Buttons",
+        resetLabel: "Reset Primary Buttons",
         scope: "scheme",
         vars: [
           { name: "--btn-primary-bg", label: "Button Background" },
@@ -187,15 +187,21 @@
       },
       {
         id: "sbutton",
-        label: "Secondary Button Colors",
-        resetLabel: "Reset Secondary Button Colors",
+        label: "Secondary Buttons",
+        resetLabel: "Reset Secondary Buttons",
         scope: "scheme",
         vars: [
           { name: "--btn-secondary-bg", label: "Button Background" },
           { name: "--btn-secondary-fg", label: "Button Text" },
-          { name: "--btn-secondary-hover-bg", label: "Button Hover Background", },
+          {
+            name: "--btn-secondary-hover-bg",
+            label: "Button Hover Background",
+          },
           { name: "--btn-secondary-hover-fg", label: "Button Hover Text" },
-          { name: "--btn-secondary-hover-border", label: "Button Hover Border", },
+          {
+            name: "--btn-secondary-hover-border",
+            label: "Button Hover Border",
+          },
           { name: "--btn-secondary-focus-fg", label: "Button Focus Text" },
         ],
       },
@@ -478,7 +484,7 @@
                   ...body,
                   variables: {
                     ...vars,
-                    input: { ...vars.input, ...this.config },
+                    input: { ...this.config },
                   },
                 }),
               };

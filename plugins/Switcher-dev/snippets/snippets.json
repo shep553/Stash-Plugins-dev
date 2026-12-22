@@ -2,13 +2,13 @@
   "scopePresets": {
     "scopes-1": {
       "Groups": ".item-list-container .group-card, .recommendations-container .group-card",
-      "Groups (sidebar)": ".scene-tabs .group-card",
+      "Groups (details page)": ".scene-tabs .group-card",
       "Scenes": ".item-list-container .scene-card, .recommendations-container .scene-card",
-      "Scenes (sidebar)": ".container.gallery-scenes .scene-card",
+      "Scenes (details page)": ".container.gallery-scenes .scene-card",
       "Galleries": ".item-list-container .gallery-card, .recommendations-container .gallery-card",
-      "Galleries (sidebar)": ".container.scene-galleries .gallery-card",
+      "Galleries (details page)": ".container.scene-galleries .gallery-card",
       "Performers": ".item-list-container .performer-card, .recommendations-container .performer-card",
-      "Performers (sidebar)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
+      "Performers (details page)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
       "Studios": ".studio-card",
       "Tags": ".tag-card",
       "Images": ".image-card",
@@ -16,38 +16,38 @@
     },
     "scopes-2": {
       "Groups": ".item-list-container .group-card, .recommendations-container .group-card",
-      "Groups (sidebar)": ".scene-tabs .group-card",
+      "Groups (details page)": ".scene-tabs .group-card",
       "Scenes": ".item-list-container .scene-card, .recommendations-container .scene-card",
-      "Scenes (sidebar)": ".container.gallery-scenes .scene-card",
+      "Scenes (details page)": ".container.gallery-scenes .scene-card",
       "Galleries": ".item-list-container .gallery-card, .recommendations-container .gallery-card",
-      "Galleries (sidebar)": ".container.scene-galleries .gallery-card",
+      "Galleries (details page)": ".container.scene-galleries .gallery-card",
       "Performers": ".item-list-container .performer-card, .recommendations-container .performer-card",
-      "Performers (sidebar)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
+      "Performers (details page)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
       "Studios": ".studio-card",
       "Images": ".image-card"
     },
     "scopes-3": {
       "Scenes": ".scene-card",
-      "Scenes (sidebar)": ".container.gallery-scenes .scene-card",
+      "Scenes (details page)": ".container.gallery-scenes .scene-card",
       "Galleries": ".gallery-card",
-      "Galleries (sidebar)": ".container.scene-galleries .gallery-card",
+      "Galleries (details page)": ".container.scene-galleries .gallery-card",
       "Images": ".image-card",
       "Markers": ".scene-marker-card"
     },
     "scopes-4": {
       "Groups": ".item-list-container .group-card, .recommendations-container .group-card",
-      "Groups (sidebar)": ".scene-tabs .group-card",
+      "Groups (details page)": ".scene-tabs .group-card",
       "Scenes": ".item-list-container .scene-card, .recommendations-container .scene-card",
-      "Scenes (sidebar)": ".container.gallery-scenes .scene-card",
+      "Scenes (details page)": ".container.gallery-scenes .scene-card",
       "Galleries": ".item-list-container .gallery-card, .recommendations-container .gallery-card",
-      "Galleries (sidebar)": ".container.scene-galleries .gallery-card",
+      "Galleries (details page)": ".container.scene-galleries .gallery-card",
       "Images": ".image-card"
     },
     "scopes-6": {
       "Scenes": ".scene-card",
-      "Scenes (sidebar)": ".container.gallery-scenes .scene-card",
+      "Scenes (details page)": ".container.gallery-scenes .scene-card",
       "Galleries": ".gallery-card",
-      "Galleries (sidebar)": ".container.scene-galleries .gallery-card",
+      "Galleries (details page)": ".container.scene-galleries .gallery-card",
       "Images": ".image-card"
     }
   },
@@ -91,11 +91,11 @@
       },
       "scopes": {
         "Groups": ".item-list-container .group-card, .recommendations-container .group-card",
-        "Groups (sidebar)": ".scene-tabs .group-card",
+        "Groups (details page)": ".scene-tabs .group-card",
         "Scenes": ".item-list-container .scene-card, .recommendations-container .scene-card",
-        "Scenes (sidebar)": ".container.gallery-scenes .scene-card",
+        "Scenes (details page)": ".container.gallery-scenes .scene-card",
         "Galleries": ".item-list-container .gallery-card, .recommendations-container .gallery-card",
-        "Galleries (sidebar)": ".container.scene-galleries .gallery-card"
+        "Galleries (details page)": ".container.scene-galleries .gallery-card"
       }
     },
     {
@@ -107,13 +107,13 @@
       "file": "CARD STRUCTURAL/Media Card Thumbnail Border.css",
       "scopes": {
         "Groups": ".item-list-container .group-card, .recommendations-container .group-card",
-        "Groups (sidebar)": ".scene-tabs .group-card",
+        "Groups (details page)": ".scene-tabs .group-card",
         "Scenes": ".item-list-container .scene-card, .recommendations-container .scene-card",
-        "Scenes (sidebar)": ".container.gallery-scenes .scene-card",
+        "Scenes (details page)": ".container.gallery-scenes .scene-card",
         "Galleries": ".item-list-container .gallery-card, .recommendations-container .gallery-card",
-        "Galleries (sidebar)": ".container.scene-galleries .gallery-card",
+        "Galleries (details page)": ".container.scene-galleries .gallery-card",
         "Performers": ".item-list-container .performer-card, .recommendations-container .performer-card",
-        "Performers (sidebar)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
+        "Performers (details page)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
         "Images": ".image-card",
         "Markers": ".scene-marker-card"
       }
@@ -122,7 +122,7 @@
       "file": "CARD STRUCTURAL/Preview Inset.css",
       "scopes-5": {
         "Scenes": ".item-list-container .scene-card, .recommendations-container .scene-card",
-        "Scenes (sidebar)": ".container.gallery-scenes .scene-card",
+        "Scenes (details page)": ".container.gallery-scenes .scene-card",
         "Markers": ".scene-marker-card"
       }
     },
@@ -141,16 +141,16 @@
       },
       "scopes": {
         "Performers": ".item-list-container .performer-card, .recommendations-container .performer-card",
-        "Performers (sidebar)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card"
+        "Performers (details page)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card"
       }
     },
     {
       "file": "CARD STRUCTURAL/Card Buttons.css",
       "scopes": {
         "Groups": ".item-list-container .group-card, .recommendations-container .group-card",
-        "Groups (sidebar)": ".scene-tabs .group-card",
+        "Groups (details page)": ".scene-tabs .group-card",
         "Performers": ".item-list-container .performer-card, .recommendations-container .performer-card",
-        "Performers (sidebar)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
+        "Performers (details page)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
         "Studios": ".studio-card",
         "Tags": ".tag-card"
       }
@@ -183,9 +183,9 @@
       "file": "CARD STRUCTURAL/Wall View.css",
       "scopes": {
         "Groups": ".item-list-container .group-card, .recommendations-container .group-card",
-        "Groups (sidebar)": ".scene-tabs .group-card",
+        "Groups (details page)": ".scene-tabs .group-card",
         "Scenes": ".item-list-container .scene-card, .recommendations-container .scene-card",
-        "Scenes (sidebar)": ".container.gallery-scenes .scene-card"
+        "Scenes (details page)": ".container.gallery-scenes .scene-card"
       }
     },
     {
@@ -226,11 +226,11 @@
       "file": "CARD HOVER EFFECTS/Popovers Slide.css",
       "scopes": {
         "Groups": ".item-list-container .group-card, .recommendations-container .group-card",
-        "Groups (sidebar)": ".scene-tabs .group-card",
+        "Groups (details page)": ".scene-tabs .group-card",
         "Scenes": ".item-list-container .scene-card, .recommendations-container .scene-card",
-        "Scenes (sidebar)": ".container.gallery-scenes .scene-card",
+        "Scenes (details page)": ".container.gallery-scenes .scene-card",
         "Performers": ".item-list-container .performer-card, .recommendations-container .performer-card",
-        "Performers (sidebar)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
+        "Performers (details page)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
         "Studios": ".studio-card",
         "Tags": ".tag-card",
         "Markers": ".scene-marker-card"
@@ -268,13 +268,13 @@
       "hasGlobal": true,
       "scopes": {
         "Groups": ".item-list-container .group-card, .recommendations-container .group-card",
-        "Groups (sidebar)": ".scene-tabs .group-card",
+        "Groups (details page)": ".scene-tabs .group-card",
         "Scenes": ".item-list-container .scene-card, .recommendations-container .scene-card",
-        "Scenes (sidebar)": ".container.gallery-scenes .scene-card",
+        "Scenes (details page)": ".container.gallery-scenes .scene-card",
         "Galleries": ".item-list-container .gallery-card, .recommendations-container .gallery-card",
-        "Galleries (sidebar)": ".container.scene-galleries .gallery-card",
+        "Galleries (details page)": ".container.scene-galleries .gallery-card",
         "Performers": ".item-list-container .performer-card, .recommendations-container .performer-card",
-        "Performers (sidebar)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
+        "Performers (details page)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card",
         "Images": ".image-card"
       }
     },
@@ -288,7 +288,7 @@
       "name": "Preview Inset",
       "scopes": {
         "Scenes": ".item-list-container .scene-card, .recommendations-container .scene-card",
-        "Scenes (sidebar)": ".container.gallery-scenes .scene-card"
+        "Scenes (details page)": ".container.gallery-scenes .scene-card"
       }
     },
     {
@@ -303,9 +303,9 @@
       "name": "Card Buttons",
       "scopes": {
         "Groups": ".item-list-container .group-card, .recommendations-container .group-card",
-        "Groups (sidebar)": ".scene-tabs .group-card",
+        "Groups (details page)": ".scene-tabs .group-card",
         "Performers": ".item-list-container .performer-card, .recommendations-container .performer-card",
-        "Performers (sidebar)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card"
+        "Performers (details page)": ".scene-tabs .performer-card, .gallery-tabs .performer-card, .image-tabs .performer-card"
       }
     },
     {

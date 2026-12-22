@@ -45,8 +45,8 @@
 }
 .scene-card:has(.rating-100-4, .rating-100-8, .rating-100-12, .rating-100-16, .rating-100-20) .rating-banner {
 	color: transparent;
-	left: -80px;
-	top: 0px;
+	left: -75px;
+	top: 5px;
 	padding: 2px 65px 4px;
 	transform: rotate(0deg);
 	background: transparent;
@@ -108,8 +108,9 @@
 }
 .scene-card:has(.rating-100-2, .rating-100-6, .rating-100-10, .rating-100-14, .rating-100-18) .rating-banner {
 	color: transparent;
-	left: -80px;
-	top: 0px;
+	left: -75px;
+	top: 5px;
+
 	padding: 2px 65px 4px;
 	transform: rotate(0deg);
 	background: transparent;

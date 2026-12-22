@@ -117,3 +117,11 @@
   border-bottom-left-radius: 0px !important;
   border-bottom-right-radius: 0px !important;
 }
+
+/* switcher: global */
+.card:has(.rating-banner) .card-popovers.btn-group:has(.organized button)::before {
+	transition: var(--transition-colors);
+}
+.card:has(.rating-banner):hover .card-popovers.btn-group:has(.organized button)::before {
+	filter: saturate(150%) drop-shadow(0px 3px 3px black);
+}
