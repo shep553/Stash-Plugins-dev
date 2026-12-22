@@ -14,6 +14,8 @@ performer grid on scene/gallery/image pages, and a small performer row on scene 
   with the name as a tooltip-style label underneath.
 - The rating-colored gradient shows behind the image (visible on letterboxed images).
 
+![popup](https://raw.githubusercontent.com/shep553/Stash-Plugins-dev/refs/heads/main/screenshots/popup.png)
+
 ### Per-performer crops
 - Defaults: focal point 50% / 2%, zoom 2.5. Top-rated performers
   (rating 100, whatever the rating system) default to the whole image
@@ -28,6 +30,8 @@ performer grid on scene/gallery/image pages, and a small performer row on scene 
 - With the *Preview as editor trigger* setting, a popover-style preview left of the
   performer name opens the editor instead, and the header layout is rearranged
   (preview circle beside the name, action buttons top right).
+
+![crop editor](https://raw.githubusercontent.com/shep553/Stash-Plugins-dev/refs/heads/main/screenshots/crop%20editor.png)
 
 ### Detail pages (scene, gallery, image)
 - With *Replace performer cards* on, the performer cards are replaced by the
