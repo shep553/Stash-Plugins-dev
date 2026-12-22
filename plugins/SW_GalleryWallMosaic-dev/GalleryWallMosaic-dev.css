@@ -76,10 +76,10 @@
   transition: var(--transition-colors);
 }
 /* Apply saturation/brightness on hover */
-.GalleryWallCard.GalleryWallCard-landscape:hover,
+/* .GalleryWallCard.GalleryWallCard-landscape:hover,
 .GalleryWallCard.GalleryWallCard-portrait:hover {
   filter: saturate(120%) brightness(120%);
-}
+} */
 .GalleryWallCard:hover .GalleryWallCard-footer {
   opacity: 1;
   transition: var(--transition-colors);

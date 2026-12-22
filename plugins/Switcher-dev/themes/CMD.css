@@ -2017,9 +2017,9 @@ html body div#performer-count-tooltip.fade.show.tooltip.bs-tooltip-bottom {
 .group-card-image {
   transition: 1s ease;
 }
-.group-card:hover .group-card-image {
+/* .group-card:hover .group-card-image {
   filter: saturate(120%) brightness(120%);
-}
+} */
 
 .group-card.zoom-1.grid-card.card.lines-actual-1 hr,
 .group-card__date,

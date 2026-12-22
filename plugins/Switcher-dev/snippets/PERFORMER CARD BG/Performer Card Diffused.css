@@ -3,11 +3,11 @@
 	transition: filter 1s ease-in-out
 }
 .performer-card:hover .performer-card-image { 
-	filter: drop-shadow(0px -130px 60px var(--rating-color)) saturate(130%) contrast(105%) brightness(1.1);
+	filter: drop-shadow(0px -130px 60px var(--rating-color)) /*saturate(130%) contrast(105%) brightness(1.1);*/
 }
 .performer-card .thumbnail-section::before {
 	opacity: .3
 }
 .performer-card:hover .thumbnail-section::after {
-  opacity: 0
+  	opacity: 0
 }

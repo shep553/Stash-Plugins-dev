@@ -611,9 +611,9 @@ body.title-expand-hover .studio-card.card .TruncatedText.tle-scroll.tle-scrollin
 .tag-card.overlay-card .tag-card-image {
   transition: 1s ease-in-out;
 }
-.tag-card.overlay-card:hover .tag-card-image {
+/* .tag-card.overlay-card:hover .tag-card-image {
   filter: saturate(120%) brightness(120%);
-}
+} */
 
 
 /* =====================================================================
